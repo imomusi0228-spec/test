@@ -444,12 +444,25 @@
 
     async function initPortal() {
       try {
-        // 設定読み込み
-        const res = await fetch('/api/config');
-        if (!res.ok) throw new Error('接続設定の取得に失敗しました。');
-        const config = await res.json();
-        
-        supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseKey);
+        // 設定読み込み (localStorageフォールバック付き)
+        let config = {};
+        try {
+          const res = await fetch('/api/config');
+          if (res.ok) {
+            config = await res.json();
+          }
+        } catch (e) {
+          console.warn('API config load failed, fallback to localStorage.');
+        }
+
+        let url = config.supabaseUrl || localStorage.getItem('supabase_url');
+        let key = config.supabaseKey || localStorage.getItem('supabase_key');
+
+        if (!url || !key) {
+          throw new Error('Supabaseの接続キーが見つかりません。ログインし直してください。');
+        }
+
+        supabaseClient = window.supabase.createClient(url, key);
 
         // ログインセッションの確認
         const { data: { session } } = await supabaseClient.auth.getSession();
