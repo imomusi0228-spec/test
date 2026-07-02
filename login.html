@@ -365,7 +365,10 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="signin-password">パスワード</label>
-          <input type="password" id="signin-password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+          <div style="position: relative;">
+            <input type="password" id="signin-password" class="form-input" placeholder="••••••••" required autocomplete="current-password" style="padding-right: 40px;">
+            <button type="button" onclick="togglePasswordVisibility('signin-password', this)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--text-muted);">👁️</button>
+          </div>
         </div>
         <button type="submit" id="btn-signin-submit" class="action-btn">
           <span class="loading-text" id="signin-loading"><span class="loader"></span></span>
@@ -391,7 +394,10 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="reset-new-password">新しいパスワード（6文字以上）</label>
-          <input type="password" id="reset-new-password" class="form-input" placeholder="••••••••" required autocomplete="new-password" minlength="6">
+          <div style="position: relative;">
+            <input type="password" id="reset-new-password" class="form-input" placeholder="••••••••" required autocomplete="new-password" minlength="6" style="padding-right: 40px;">
+            <button type="button" onclick="togglePasswordVisibility('reset-new-password', this)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--text-muted);">👁️</button>
+          </div>
         </div>
         <button type="submit" id="btn-reset-submit" class="action-btn" style="background: linear-gradient(135deg, var(--color-cyan) 0%, var(--color-purple) 100%); box-shadow: var(--glow-purple);">
           <span class="loading-text" id="reset-loading"><span class="loader"></span></span>
@@ -425,7 +431,10 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="signup-password">パスワード（6文字以上）</label>
-          <input type="password" id="signup-password" class="form-input" placeholder="••••••••" required autocomplete="new-password" minlength="6">
+          <div style="position: relative;">
+            <input type="password" id="signup-password" class="form-input" placeholder="••••••••" required autocomplete="new-password" minlength="6" style="padding-right: 40px;">
+            <button type="button" onclick="togglePasswordVisibility('signup-password', this)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--text-muted);">👁️</button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="signup-display-name">ユーザー名（店舗での表示名）</label>
@@ -820,6 +829,18 @@
         console.error('Copy failed:', err);
         alert('コピーに失敗しました。直接ドラッグしてコピーしてください。');
       });
+    }
+
+    // パスワード表示トグル
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🙈';
+      } else {
+        input.type = 'password';
+        btn.textContent = '👁️';
+      }
     }
 
     // ヘルパー関数
