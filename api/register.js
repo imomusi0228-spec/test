@@ -1,4 +1,5 @@
 const { createClient } = require('@supabase/supabase-js');
+const crypto = require('crypto');
 
 // Vercel Serverless Function: GET /api/register?name=名前&comment=コメント&vrcid=ID&book_id=手帳UUID
 module.exports = async (req, res) => {
@@ -90,7 +91,7 @@ module.exports = async (req, res) => {
       }] : [];
 
       const newGuest = {
-        id: 'guest-' + Date.now(),
+        id: crypto.randomUUID(),
         book_id: book_id, // 手帳IDを紐づける
         name: name,
         pronunciation: '',
