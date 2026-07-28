@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>シナリオマップ</title>
+<style>
+    body {
+        margin: 0;
+        padding: 20px;
+        background-color: #f0f2f5;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        font-family: 'Helvetica Neue', Arial, sans-serif;
+    }
+    .map-container {
+        background-color: #ffffff;
+        padding: 40px;
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    svg {
+        max-width: 100%;
+        height: auto;
+    }
+    .wall { stroke: #1a1a1a; stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .wall-thin { stroke: #1a1a1a; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .door { stroke: #e74c3c; stroke-width: 4; fill: none; stroke-linecap: round; }
+    .door-arc { stroke: #e74c3c; stroke-width: 2; fill: none; stroke-dasharray: 4 4; }
+    .door-slide { stroke: #3498db; stroke-width: 6; stroke-linecap: round; }
+    .furniture { stroke: #555; stroke-width: 2.5; fill: #f9f9f9; }
+    .furniture-fill { fill: #ecf0f1; stroke: #555; stroke-width: 2.5; }
+    .room-text { font-size: 24px; font-weight: bold; text-anchor: middle; dominant-baseline: central; fill: #2c3e50; }
+    .sub-text { font-size: 16px; font-weight: normal; text-anchor: middle; dominant-baseline: central; fill: #7f8c8d; }
+    
+    /* Hover effects for interactive map */
+    .room-group { transition: opacity 0.3s; }
+    .room-group:hover .room-bg { fill: #f0f7ff; }
+    .room-bg { fill: transparent; transition: fill 0.3s; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="map-container">
+    <svg width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <filter id="drop-shadow" x="-10%" y="-10%" width="120%" height="120%">
+                <feDropShadow dx="2" dy="2" stdDeviation="3" flood-opacity="0.2"/>
+            </filter>
+        </defs>
+
+        <polygon points="262,67 538,67 733,262 733,538 538,733 262,733 67,538 67,262" class="wall" fill="#ffffff" filter="url(#drop-shadow)"/>
+        
+        <rect x="300" y="300" width="200" height="200" class="wall" fill="#ffffff" />
+        
+        <line x1="300" y1="300" x2="67" y2="262" class="wall" />
+        <line x1="300" y1="300" x2="262" y2="67" class="wall" />
+        <line x1="500" y1="300" x2="538" y2="67" class="wall" />
+        <line x1="500" y1="300" x2="733" y2="262" class="wall" />
+        <line x1="500" y1="500" x2="733" y2="538" class="wall" />
+        <line x1="500" y1="500" x2="538" y2="733" class="wall" />
+        <line x1="300" y1="500" x2="262" y2="733" class="wall" />
+        <line x1="300" y1="500" x2="67" y2="538" class="wall" />
+
+        <g class="room-group">
+            <polygon points="262,67 538,67 500,300 300,300" class="room-bg" />
+            <rect x="350" y="90" width="100" height="45" class="furniture" />
+            <rect x="290" y="110" width="20" height="120" class="furniture" transform="rotate(10 300 170)" />
+            <rect x="490" y="110" width="20" height="120" class="furniture" transform="rotate(-10 500 170)" />
+            <text x="400" y="190" class="room-text">資料室</text>
+        </g>
+
+        <g class="room-group">
+            <polygon points="538,67 733,262 500,300" class="room-bg" />
+            <text x="600" y="160" class="room-text" style="font-size: 28px;">？？？</text>
+            <polygon points="590,195 610,195 625,210 625,230 610,245 590,245 575,230 575,210" class="furniture-fill" />
+        </g>
+
+        <g class="room-group">
+            <polygon points="733,262 733,538 500,500 500,300" class="room-bg" />
+            <line x1="650" y1="280" x2="650" y2="520" class="wall-thin" />
+            <circle cx="700" cy="400" r="14" class="furniture" />
+            <path d="M 686 400 Q 700 370 714 400" class="furniture" fill="none" />
+            <path d="M 686 400 Q 700 430 714 400" class="furniture" fill="none" />
+            <text x="575" y="400" class="room-text">水槽</text>
+        </g>
+
+        <g class="room-group">
+            <polygon points="733,538 538,733 500,500" class="room-bg" />
+            <rect x="530" y="520" width="80" height="30" class="furniture" transform="rotate(35 570 535)" />
+            <rect x="600" y="580" width="90" height="30" class="furniture" transform="rotate(40 645 595)" />
+            <text x="650" y="670" class="room-text">薬品倉庫</text>
+        </g>
+
+        <g class="room-group">
+            <polygon points="538,733 262,733 300,500 500,500" class="room-bg" />
+            <rect x="340" y="650" width="120" height="50" class="furniture" />
+            <circle cx="430" cy="710" r="12" class="furniture" />
+            <polygon points="310,630 340,650 320,670 290,650" class="furniture" />
+            <text x="400" y="590" class="room-text">研究室</text>
+        </g>
+
+        <g class="room-group">
+            <polygon points="262,733 67,538 300,500" class="room-bg" />
+            <rect x="120" y="600" width="160" height="35" class="furniture" transform="rotate(-40 200 617)" />
+            <text x="160" y="670" class="room-text">植物園</text>
+        </g>
+
+        <g class="room-group">
+            <polygon points="67,538 67,262 300,300 300,500" class="room-bg" />
+            <rect x="90" y="320" width="50" height="160" class="furniture" />
+            <rect x="140" y="380" width="20" height="40" class="furniture" />
+            <line x1="80" y1="280" x2="150" y2="480" class="wall-thin" />
+            <text x="210" y="400" class="room-text">監視室</text>
+        </g>
+
+        <g class="room-group">
+            <polygon points="67,262 262,67 300,300" class="room-bg" />
+            <rect x="120" y="160" width="80" height="60" class="furniture" transform="rotate(-30 160 190)" />
+            <rect x="230" y="170" width="40" height="40" class="furniture" transform="rotate(15 250 190)" />
+            <text x="180" y="240" class="room-text">ケージ</text>
+        </g>
+
+        <g class="room-group">
+            <text x="400" y="400" class="room-text">初期部屋</text>
+        </g>
+
+        <line x1="370" y1="300" x2="430" y2="300" stroke="#fff" stroke-width="7" />
+        <line x1="430" y1="300" x2="430" y2="240" class="door" />
+        <path d="M 370 300 A 60 60 0 0 1 430 240" class="door-arc" />
+
+        <line x1="380" y1="500" x2="440" y2="500" stroke="#fff" stroke-width="7" />
+        <line x1="380" y1="500" x2="380" y2="560" class="door" />
+        <path d="M 440 500 A 60 60 0 0 1 380 560" class="door-arc" />
+
+        <line x1="500" y1="370" x2="500" y2="430" stroke="#fff" stroke-width="7" />
+        <line x1="500" y1="370" x2="500" y2="430" class="door-slide" />
+        <path d="M 500 400 L 460 400 M 470 390 L 460 400 L 470 410" stroke="#3498db" stroke-width="2" fill="none" />
+
+        <line x1="300" y1="370" x2="300" y2="430" stroke="#fff" stroke-width="7" />
+        <line x1="300" y1="370" x2="300" y2="430" class="door-slide" />
+        <path d="M 300 400 L 340 400 M 330 390 L 340 400 L 330 410" stroke="#3498db" stroke-width="2" fill="none" />
+
+        <line x1="284" y1="203" x2="292" y2="252" stroke="#fff" stroke-width="7" />
+        <line x1="292" y1="252" x2="320" y2="210" class="door" />
+        <path d="M 284 203 A 50 50 0 0 0 320 210" class="door-arc" />
+
+        <line x1="518" y1="223" x2="526" y2="265" stroke="#fff" stroke-width="7" />
+        <line x1="518" y1="223" x2="570" y2="240" class="door" />
+        <path d="M 526 265 A 50 50 0 0 1 570 240" class="door-arc" />
+
+        <line x1="578" y1="281" x2="625" y2="281" stroke="#fff" stroke-width="7" />
+        <line x1="578" y1="281" x2="578" y2="330" class="door" />
+        <path d="M 625 281 A 50 50 0 0 1 578 330" class="door-arc" />
+
+        <line x1="680" y1="530" x2="720" y2="535" stroke="#fff" stroke-width="7" />
+        <line x1="680" y1="530" x2="670" y2="580" class="door" />
+        <path d="M 720 535 A 50 50 0 0 0 670 580" class="door-arc" />
+
+        <line x1="520" y1="623" x2="527" y2="666" stroke="#fff" stroke-width="7" />
+        <line x1="527" y1="666" x2="480" y2="680" class="door" />
+        <path d="M 520 623 A 50 50 0 0 0 480 680" class="door-arc" />
+
+        <line x1="335" y1="620" x2="315" y2="590" stroke="#fff" stroke-width="7" />
+        <line x1="335" y1="620" x2="280" y2="630" class="door" />
+        <path d="M 315 590 A 50 50 0 0 1 280 630" class="door-arc" />
+
+        <line x1="220" y1="522" x2="175" y2="528" stroke="#fff" stroke-width="7" />
+        <line x1="220" y1="522" x2="210" y2="470" class="door" />
+        <path d="M 175 528 A 50 50 0 0 0 210 470" class="door-arc" />
+
+        <line x1="215" y1="280" x2="185" y2="285" stroke="#fff" stroke-width="7" />
+        <line x1="215" y1="280" x2="230" y2="230" class="door" />
+        <path d="M 185 285 A 50 50 0 0 0 230 230" class="door-arc" />
+    </svg>
+</div>
+
+</body>
+</html>
