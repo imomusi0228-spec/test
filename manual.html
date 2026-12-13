@@ -236,7 +236,7 @@
       <span class="step-num">2</span>
       <span class="step-title">Unity（VRChatワールド）へのアセットインポート ＆ 自動セットアップ</span>
       <p>
-        1. 配布パッケージ（<code>vrc-cast-companion.zip</code>）を展開し、同梱の <strong><code>VRC_Cast_Companion.unitypackage</code></strong> を Unity へインポートします。<br>
+        1. 配布パッケージ（<code>vrc-cast-companion.zip</code>）を展開し、<code>2_Unityへインポート</code> フォルダ内の <strong><code>VRC_Cast_Companion.unitypackage</code></strong> を Unity へインポートします。<br>
         　・Unityの上部メニュー <b>Assets ➔ Import Package ➔ Custom Package...</b> から <code>VRC_Cast_Companion.unitypackage</code> を選択して <b>Import</b> をクリック（またはファイルをダブルクリック）します。<br>
         　・<code>Assets/VRCCastCompanion/</code> 配下に自動で展開されます。<br>
         2. Unityの上部メニューバーに追加される <b>VRC Cast Companion ➔ セットアップウィンドウ</b> を開きます。<br>
@@ -260,7 +260,7 @@
       <p>
         1. キーボードの <b><code>Ctrl + S</code></b> でシーンを保存し、通常通り VRChat SDK からワールドをビルド＆アップロードしてください。<br>
         2. VRChatクライアントの設定で <strong>「Allow Untrusted URLs（信頼されていないURLを許可）」</strong> を ON にしてください（名簿・出勤キャストの読み込みに必要です）。<br>
-        3. 初回に1回だけ、キャストまたは主催者のPCで同梱の <code>3_LogBridge\自動送信をONにする.bat</code> をダブルクリックして実行します（Windows標準機能のみで動作、追加ソフト不要）。<br>
+        3. 初回に1回だけ、キャストまたは主催者のPCで <code>3_自動データ送信ツール\★自動送信をONにする.bat</code> をダブルクリックして実行します（Windows標準機能のみで動作、追加ソフト不要）。<br>
         　・一度ONにすれば、以降はPC起動時に黒い画面を出さず裏で超軽量常駐し、普通にVRChatを起動するだけで<strong>毎回自動で</strong>入室記録・記名・キャストメモがWebダッシュボードへ送信されます（同じインスタンス内で誰か1人がONにしていればQuest勢を含む全員分が送信されます）。<br>
         　・解除したい時は <code>自動送信をOFFにする.bat</code> を実行するだけで綺麗に停止できます。
       </p>
