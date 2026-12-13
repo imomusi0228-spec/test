@@ -306,16 +306,19 @@ async function saveGuest(guest) {
 }
 
 
-// === ヘッダー用 Book ID / ゲストURL ワンクリックコピー ===
+// === ヘッダー用 VRChat連携キー / ゲストURL ワンクリックコピー ===
+let currentBookUdonToken = '';
+
 window.copyCurrentBookId = function() {
   if (!currentBookId) {
     showToast('手帳IDが読み込まれていません。');
     return;
   }
-  navigator.clipboard.writeText(currentBookId).then(() => {
-    showToast('Book ID（手帳ID）をコピーしました！');
+  const vrcKey = currentBookUdonToken ? `${currentBookId}:${currentBookUdonToken}` : currentBookId;
+  navigator.clipboard.writeText(vrcKey).then(() => {
+    showToast('VRChat連携キーをコピーしました！Unityのセットアップ画面に貼り付けてください。');
   }).catch(() => {
-    prompt('Book ID をコピーしてください:', currentBookId);
+    prompt('VRChat連携キーをコピーしてください:', vrcKey);
   });
 };
 
@@ -1314,11 +1317,17 @@ async function initSupabase(url, key) {
         return false;
       }
       
-      // 手帳の名前を取得してタイトルに表示
-      const { data: book } = await dbClient.from('books').select('name').eq('id', currentBookId).single();
+      // 手帳の名前と連携トークンを取得してタイトルに表示
+      const { data: book } = await dbClient.from('books').select('name, udon_token').eq('id', currentBookId).single();
       if (book) {
         document.getElementById('book-title-display').textContent = book.name;
         document.title = `VRC Cast Companion - ${book.name}`;
+        currentBookUdonToken = (userProfile && userProfile.role === 'master') ? (book.udon_token || '') : '';
+        // キャスト権限では VRC連携キー（トークン付き）コピーボタンを非表示にしてトークン漏洩を防止
+        if (!userProfile || userProfile.role !== 'master') {
+          const copyBtn = document.querySelector('button[onclick="copyCurrentBookId()"]');
+          if (copyBtn) copyBtn.style.display = 'none';
+        }
       } else {
         alert("指定された手帳が見つからないか、アクセス権限がありません。");
         window.location.href = 'portal.html';
@@ -1373,19 +1382,20 @@ function setupSupabaseRealtime() {
     })
     .subscribe();
     
-  // realtime_events テーブルの検知（ローカル監視スクリプトやUdonからの通知）
-  dbClient
-    .channel('db-events-channel')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'realtime_events' }, payload => {
-      const newEvent = payload.new;
-      if (newEvent.type === 'player-join') {
-        handlePlayerJoinEvent(newEvent.player_name);
-      } else if (newEvent.type === 'guestbook-register') {
-        // 芳名帳記名通知
-        handleGuestbookRegisterEvent(newEvent.player_name, newEvent.comment, newEvent.visit_count);
-      }
-    })
-    .subscribe();
+  // realtime_events テーブルの検知（自店舗 org_id のみフィルタ）
+  if (userProfile && userProfile.org_id) {
+    dbClient
+      .channel('db-events-channel')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'realtime_events', filter: `org_id=eq.${userProfile.org_id}` }, payload => {
+        const newEvent = payload.new;
+        if (newEvent.type === 'player-join') {
+          handlePlayerJoinEvent(newEvent.player_name);
+        } else if (newEvent.type === 'guestbook-register') {
+          handleGuestbookRegisterEvent(newEvent.player_name, newEvent.comment, newEvent.visit_count);
+        }
+      })
+      .subscribe();
+  }
 }
 
 function handlePlayerJoinEvent(playerName) {

@@ -3,9 +3,15 @@ const crypto = require('crypto');
 
 const PROFILE_NOTE_ID = '__guest_profile__';
 
+function generateEditPin() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
 // Vercel Serverless Function:
-//   GET  /api/guest-profile?book_id=UUID&name=VRC名   -> ゲスト自身の公開プロフィールのみ取得（キャスト専用メモは一切返さない）
-//   POST /api/guest-profile                           -> ゲスト自身の公開プロフィール・アイコンを登録/更新
+//   GET  /api/guest-profile?book_id=UUID&name=VRC名&pin=6桁コード
+//        -> パスコード一致時のみ既存プロフィールを返却（未一致時は X/Discord ID 等を一切返さない）
+//   POST /api/guest-profile
+//        -> 初回登録時に6桁の編集用パスコードを発行、2回目以降の更新時はパスコード一致を必須化
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -22,16 +28,17 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'Database environment variables are not configured.' });
   }
 
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
 
   try {
     if (req.method === 'GET') {
-      const { book_id, name } = req.query;
+      const { book_id, name, pin } = req.query;
       if (!book_id) {
         return res.status(400).json({ error: 'book_id が必要です。' });
       }
 
-      // 手帳名を取得
       const { data: book, error: bookErr } = await supabase
         .from('books')
         .select('id, name')
@@ -60,14 +67,37 @@ module.exports = async (req, res) => {
       );
 
       if (!target) {
-        return res.status(200).json({ book_name: book.name, found: false });
+        return res.status(200).json({ book_name: book.name, found: false, has_pin: false });
       }
 
       const profileNote = (target.notes || []).find(n => n && n.id === PROFILE_NOTE_ID);
+      const storedPin = profileNote && profileNote.edit_pin ? String(profileNote.edit_pin) : '';
+
+      // なりすまし・個人情報漏洩防止: パスコード未一致の場合は詳細を一切返さない
+      if (!storedPin) {
+        return res.status(200).json({
+          book_name: book.name,
+          found: true,
+          has_pin: false,
+          pin_required: false
+        });
+      }
+
+      const providedPin = String(pin || '').trim();
+      if (!providedPin || providedPin !== storedPin) {
+        return res.status(200).json({
+          book_name: book.name,
+          found: true,
+          has_pin: true,
+          pin_required: true
+        });
+      }
 
       return res.status(200).json({
         book_name: book.name,
         found: true,
+        has_pin: true,
+        pin_required: false,
         profile: {
           display_name: target.name || '',
           pronunciation: target.pronunciation || '',
@@ -90,7 +120,8 @@ module.exports = async (req, res) => {
         x_id = '',
         discord_id = '',
         guest_bio = '',
-        avatar_data = ''
+        avatar_data = '',
+        edit_pin = ''
       } = req.body || {};
 
       if (!book_id) {
@@ -102,7 +133,6 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: 'VRChat名を入力してください。' });
       }
 
-      // アイコンデータのサイズ・形式チェック (最大 90KB)
       let safeAvatar = '';
       if (avatar_data && typeof avatar_data === 'string') {
         if (!avatar_data.startsWith('data:image/jpeg;base64,') && !avatar_data.startsWith('data:image/png;base64,') && !avatar_data.startsWith('data:image/webp;base64,')) {
@@ -138,17 +168,29 @@ module.exports = async (req, res) => {
       );
 
       const nowIso = new Date().toISOString();
-      const profileEntry = {
-        id: PROFILE_NOTE_ID,
-        date: nowIso.split('T')[0],
-        content: '',
-        bio: (guest_bio || '').trim().slice(0, 600),
-        avatar: safeAvatar,
-        updated_at: nowIso
-      };
 
       if (target) {
-        // キャスト専用メモは一切壊さず、__guest_profile__ エントリだけを更新
+        const existingProfile = (target.notes || []).find(n => n && n.id === PROFILE_NOTE_ID);
+        const storedPin = existingProfile && existingProfile.edit_pin ? String(existingProfile.edit_pin) : '';
+
+        if (storedPin && String(edit_pin || '').trim() !== storedPin) {
+          return res.status(403).json({
+            error: '編集用パスコード（6桁）が一致しません。初回登録時のコードを入力してください。',
+            pin_required: true
+          });
+        }
+
+        const activePin = storedPin || generateEditPin();
+        const profileEntry = {
+          id: PROFILE_NOTE_ID,
+          date: nowIso.split('T')[0],
+          content: '',
+          bio: (guest_bio || '').trim().slice(0, 600),
+          avatar: safeAvatar || (existingProfile ? (existingProfile.avatar || '') : ''),
+          edit_pin: activePin,
+          updated_at: nowIso
+        };
+
         const otherNotes = (target.notes || []).filter(n => n && n.id !== PROFILE_NOTE_ID);
         otherNotes.unshift(profileEntry);
 
@@ -168,8 +210,24 @@ module.exports = async (req, res) => {
 
         if (updErr) throw updErr;
 
-        return res.status(200).json({ success: true, visit_count: target.visit_count || 1, updated: true });
+        return res.status(200).json({
+          success: true,
+          visit_count: target.visit_count || 1,
+          updated: true,
+          edit_pin: activePin
+        });
       } else {
+        const newPin = generateEditPin();
+        const profileEntry = {
+          id: PROFILE_NOTE_ID,
+          date: nowIso.split('T')[0],
+          content: '',
+          bio: (guest_bio || '').trim().slice(0, 600),
+          avatar: safeAvatar,
+          edit_pin: newPin,
+          updated_at: nowIso
+        };
+
         const newGuest = {
           id: crypto.randomUUID(),
           book_id: book_id,
@@ -192,7 +250,12 @@ module.exports = async (req, res) => {
 
         if (insErr) throw insErr;
 
-        return res.status(200).json({ success: true, visit_count: 1, updated: false });
+        return res.status(200).json({
+          success: true,
+          visit_count: 1,
+          updated: false,
+          edit_pin: newPin
+        });
       }
     }
 

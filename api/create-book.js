@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
 // Vercel Serverless Function: POST /api/create-book
@@ -85,10 +86,11 @@ module.exports = async (req, res) => {
       });
     }
 
-    // 5. 手帳を作成
+    // 5. 手帳を作成（VRChat読み取り用トークンを自動発行）
+    const udonToken = crypto.randomBytes(16).toString('hex');
     const { data: created, error: insertErr } = await supabase
       .from('books')
-      .insert({ org_id: profile.org_id, name })
+      .insert({ org_id: profile.org_id, name, udon_token: udonToken })
       .select()
       .single();
 

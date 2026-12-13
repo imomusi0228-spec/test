@@ -405,7 +405,7 @@
           </div>
           
           <div id="no-books" style="display: none; text-align: center; padding: 40px; color: var(--text-muted);">
-            登録されている手帳がありません。
+            表示できる手帳がありません。キャストの方は、オーナーに手帳の「担当キャスト」設定をお願いしてください。
           </div>
         </section>
       </main>
@@ -511,6 +511,27 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="closeRecoveryKeyModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 担当キャスト割当モーダル (Master限定) -->
+  <div id="book-members-modal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="book-members-modal-title">担当キャスト設定</h3>
+        <button class="close-btn" onclick="closeBookMembersModal()">×</button>
+      </div>
+      <div class="modal-body" style="padding-top: 15px;">
+        <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 12px;">
+          チェックを入れたキャストだけが、この手帳の顧客名簿・メモを閲覧・編集できます。<br>
+          <span style="font-size: 0.76rem; color: var(--text-muted);">※マスター（オーナー）は常に全手帳を閲覧できます。</span>
+        </p>
+        <div id="book-members-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeBookMembersModal()">キャンセル</button>
+        <button id="btn-save-book-members" class="btn btn-primary" onclick="saveBookMembers()">担当を保存する</button>
       </div>
     </div>
   </div>
@@ -708,8 +729,10 @@
             `;
           }
 
+          const vrcKey = book.udon_token ? `${book.id}:${book.udon_token}` : book.id;
           const bookIdBtnHtml = userProfile.role === 'master'
-            ? `<button type="button" class="btn-copy-book-id" onclick="copyBookId('${book.id}')">Book ID</button>`
+            ? `<button type="button" class="btn-copy-book-id" onclick="copyBookId('${vrcKey}')">VRC連携キー</button>
+               <button type="button" class="btn-copy-book-id" style="border-color: rgba(255,200,0,0.45); color: #ffd966; background: rgba(255,200,0,0.12);" data-book-id="${book.id}" data-book-name="${escapeHTML(book.name)}" onclick="openBookMembersModal(this.dataset.bookId, this.dataset.bookName)">担当キャスト</button>`
             : '';
 
           card.innerHTML = `
@@ -880,13 +903,99 @@
       }
     }
 
-    // 手帳ID（Book ID）をクリップボードにコピー
-    function copyBookId(bookId) {
-      navigator.clipboard.writeText(bookId).then(() => {
-        showToast('Book ID（手帳ID）をコピーしました！Unityのセットアップ画面に貼り付けてください。');
+    // VRChat連携キー（Book ID:Token）をクリップボードにコピー
+    function copyBookId(vrcKey) {
+      navigator.clipboard.writeText(vrcKey).then(() => {
+        showToast('VRChat連携キーをコピーしました！Unityのセットアップ画面に貼り付けてください。');
       }).catch(() => {
-        prompt('Book ID をコピーしてください:', bookId);
+        prompt('VRChat連携キーをコピーしてください:', vrcKey);
       });
+    }
+
+    // 担当キャスト割当モーダル (Master限定)
+    let editingBookMembersId = null;
+
+    async function openBookMembersModal(bookId, bookName) {
+      editingBookMembersId = bookId;
+      document.getElementById('book-members-modal-title').textContent = `${bookName} - 担当キャスト設定`;
+      const container = document.getElementById('book-members-list');
+      container.innerHTML = '<div style="font-size:0.82rem;color:var(--text-muted);padding:12px;">読み込み中...</div>';
+      document.getElementById('book-members-modal').style.display = 'flex';
+
+      try {
+        const [{ data: casts, error: cErr }, { data: assigned, error: aErr }] = await Promise.all([
+          supabaseClient
+            .from('member_profiles')
+            .select('id, display_name, vrc_name, role')
+            .eq('org_id', userProfile.org_id)
+            .eq('role', 'cast')
+            .order('display_name', { ascending: true }),
+          supabaseClient
+            .from('book_members')
+            .select('member_id')
+            .eq('book_id', bookId)
+        ]);
+        if (cErr) throw cErr;
+        if (aErr) throw aErr;
+
+        const assignedSet = new Set((assigned || []).map(r => r.member_id));
+        if (!casts || casts.length === 0) {
+          container.innerHTML = '<div style="font-size:0.82rem;color:var(--text-muted);padding:12px;">まだキャストアカウントが登録されていません。右側の「キャスト招待URL」からスタッフを招待してください。</div>';
+          return;
+        }
+
+        container.innerHTML = casts.map(c => {
+          const checked = assignedSet.has(c.id) ? 'checked' : '';
+          return `
+            <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--panel-border);cursor:pointer;">
+              <input type="checkbox" class="bm-cast-checkbox" value="${c.id}" ${checked} style="width:16px;height:16px;accent-color:var(--color-cyan);">
+              <div>
+                <div style="font-size:0.88rem;font-weight:600;color:var(--text-primary);">${escapeHTML(c.display_name)}</div>
+                <div style="font-size:0.74rem;color:var(--text-muted);">VRC: ${escapeHTML(c.vrc_name || '未設定')}</div>
+              </div>
+            </label>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div style="font-size:0.82rem;color:var(--color-pink);padding:12px;">読み込みエラー: ${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    function closeBookMembersModal() {
+      editingBookMembersId = null;
+      document.getElementById('book-members-modal').style.display = 'none';
+    }
+
+    async function saveBookMembers() {
+      if (!editingBookMembersId) return;
+      const btn = document.getElementById('btn-save-book-members');
+      btn.disabled = true;
+      btn.textContent = '保存中...';
+      try {
+        const selectedIds = Array.from(document.querySelectorAll('.bm-cast-checkbox:checked')).map(cb => cb.value);
+
+        const { error: delErr } = await supabaseClient
+          .from('book_members')
+          .delete()
+          .eq('book_id', editingBookMembersId);
+        if (delErr) throw delErr;
+
+        if (selectedIds.length > 0) {
+          const rows = selectedIds.map(mid => ({ book_id: editingBookMembersId, member_id: mid }));
+          const { error: insErr } = await supabaseClient
+            .from('book_members')
+            .insert(rows);
+          if (insErr) throw insErr;
+        }
+
+        showToast(`担当キャスト設定を保存しました（${selectedIds.length}名）`);
+        closeBookMembersModal();
+      } catch (err) {
+        alert('担当キャストの保存に失敗しました: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '担当を保存する';
+      }
     }
 
     // ゲスト専用プロフィールURLを生成・コピー

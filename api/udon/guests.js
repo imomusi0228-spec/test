@@ -1,6 +1,6 @@
 const { createClient } = require('@supabase/supabase-js');
 
-// Vercel Serverless Function: GET /api/udon/guests?book_id=手帳UUID
+// Vercel Serverless Function: GET /api/udon/guests?book_id=手帳UUID&token=UDON_TOKEN
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -11,20 +11,36 @@ module.exports = async (req, res) => {
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_KEY;
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
 
-  if (!supabaseUrl || !supabaseKey) {
+  if (!supabaseUrl || !supabaseServiceKey) {
     return res.status(500).send('Database environment variables are not configured.');
   }
 
-  const { book_id } = req.query;
+  const { book_id, token } = req.query;
   if (!book_id) {
     return res.status(400).send('Parameter "book_id" is required.');
   }
+  if (!token) {
+    return res.status(403).send('Access denied: valid token is required.');
+  }
 
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
 
   try {
+    // 1. 手帳の udon_token を厳密検証（ゲストURLの book_id だけでは取得不可）
+    const { data: book, error: bookErr } = await supabase
+      .from('books')
+      .select('id, udon_token')
+      .eq('id', book_id)
+      .maybeSingle();
+
+    if (bookErr || !book || !book.udon_token || book.udon_token !== String(token).trim()) {
+      return res.status(403).send('Access denied: invalid book_id or token.');
+    }
+
     const { data: guests, error } = await supabase
       .from('guests')
       .select('*')
@@ -32,7 +48,6 @@ module.exports = async (req, res) => {
 
     if (error) throw error;
 
-    // ソート (最終来店日が新しい順)
     guests.sort((a, b) => {
       const timeA = a.last_visit || '';
       const timeB = b.last_visit || '';
@@ -41,7 +56,6 @@ module.exports = async (req, res) => {
 
     const today = new Date().toISOString().split('T')[0];
 
-    // Udon用の文字列フォーマット (名前|日付|コメント|来店数;)
     const udonFormat = guests.map(g => {
       const gName = g.name || 'Unknown';
       const gDate = g.last_visit ? g.last_visit.split('T')[0].replace(/-/g, '/') : today.replace(/-/g, '/');

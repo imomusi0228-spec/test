@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_KEY;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     return res.status(500).send('Database environment variables are not configured.');
@@ -127,43 +127,9 @@ module.exports = async (req, res) => {
 
     if (eventError) console.error('[Supabase] イベントログ追加失敗:', eventError);
 
-    // 3. 最新の手帳データを取得して、UdonSharp形式で返却
-    const { data: updatedGuests, error: selectAllError } = await supabase
-      .from('guests')
-      .select('*')
-      .eq('book_id', book_id);
-
-    if (selectAllError) throw selectAllError;
-
-    // ソート (最終来店日が新しい順)
-    updatedGuests.sort((a, b) => {
-      const timeA = a.last_visit || '';
-      const timeB = b.last_visit || '';
-      return timeB.localeCompare(timeA);
-    });
-
-    const udonFormat = updatedGuests.map(g => {
-      const gName = g.name || 'Unknown';
-      const gDate = g.last_visit ? g.last_visit.split('T')[0].replace(/-/g, '/') : today.replace(/-/g, '/');
-      let gComment = 'なし';
-      const normalNotes = (g.notes || []).filter(n => n && n.id !== '__guest_profile__' && n.content);
-      const profileNote = (g.notes || []).find(n => n && n.id === '__guest_profile__');
-      if (normalNotes.length > 0) {
-        const sortedNotes = [...normalNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        gComment = sortedNotes[0].content.replace(/[|\n\r;]/g, ' ');
-      } else if (profileNote && profileNote.bio) {
-        gComment = ('[自己紹介] ' + profileNote.bio).replace(/[|\n\r;]/g, ' ');
-      } else if (g.characteristics) {
-        gComment = g.characteristics.replace(/[|\n\r;]/g, ' ');
-      }
-      const gVisits = g.visit_count || 1;
-      const gTags = Array.isArray(g.tags) ? g.tags : [];
-      const isAlert = gTags.some(t => /要注意|NG|出禁|警告|注意/i.test(String(t))) ? '1' : '0';
-      return `${gName}|${gDate}|${gComment}|${gVisits}|${isAlert}`;
-    }).join(';') + ';';
-
+    // 3. プライバシー保護のため名簿全体は返さず、最小限のステータスのみ返却
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end(udonFormat);
+    res.end('OK');
 
   } catch (err) {
     console.error(err);

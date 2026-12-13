@@ -240,6 +240,12 @@
           </div>
         </div>
 
+        <div id="edit-pin-row" class="field" style="display: none;">
+          <label for="edit-pin-input">編集用パスコード（6桁）</label>
+          <input type="text" id="edit-pin-input" placeholder="初回登録時に表示された6桁の数字" maxlength="6" inputmode="numeric">
+          <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">なりすまし防止のため、別端末から編集する場合は初回登録時の6桁コードが必要です。</div>
+        </div>
+
         <button type="submit" id="save-btn" class="submit-btn">プロフィールを保存する</button>
         <div id="status-banner" class="status-banner"></div>
       </form>
@@ -270,6 +276,16 @@
       }
     });
 
+    function getPinStorageKey(vrcName) {
+      return `vcc_guest_pin_${bookId}_${(vrcName || '').trim().toLowerCase()}`;
+    }
+
+    function getSavedPin(vrcName) {
+      const manual = (document.getElementById('edit-pin-input').value || '').trim();
+      if (manual) return manual;
+      return localStorage.getItem(getPinStorageKey(vrcName)) || '';
+    }
+
     async function loadExistingProfile() {
       const vrcName = document.getElementById('vrc-name').value.trim();
       if (!vrcName) {
@@ -278,9 +294,17 @@
       }
       showBanner('登録情報を検索中...', false);
       try {
-        const res = await fetch(`/api/guest-profile?book_id=${encodeURIComponent(bookId)}&name=${encodeURIComponent(vrcName)}`);
+        const pin = getSavedPin(vrcName);
+        const url = `/api/guest-profile?book_id=${encodeURIComponent(bookId)}&name=${encodeURIComponent(vrcName)}` + (pin ? `&pin=${encodeURIComponent(pin)}` : '');
+        const res = await fetch(url);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || '取得エラー');
+
+        if (data.found && data.pin_required) {
+          document.getElementById('edit-pin-row').style.display = 'block';
+          showBanner('このお名前はパスコードで保護されています。初回登録時の6桁コードを入力して再度「読み込み」を押してください。', true);
+          return;
+        }
 
         if (data.found && data.profile) {
           const p = data.profile;
@@ -296,6 +320,9 @@
           pill.textContent = `これまでのご来店回数: ${p.visit_count || 1} 回`;
           pill.style.display = 'block';
           showBanner('登録済みのプロフィールを読み込みました！', false);
+        } else if (data.found && !data.has_pin) {
+          document.getElementById('visit-pill').style.display = 'none';
+          showBanner('VRChat入室済みのデータが見つかりました！プロフィールを入力して保存すると編集用パスコードが発行されます。', false);
         } else {
           document.getElementById('visit-pill').style.display = 'none';
           renderAvatarPreview('', vrcName);
@@ -359,6 +386,7 @@
       btn.textContent = '保存中...';
 
       try {
+        const pin = getSavedPin(vrcName);
         const res = await fetch('/api/guest-profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -370,16 +398,28 @@
             x_id: document.getElementById('x-id').value.trim(),
             discord_id: document.getElementById('discord-id').value.trim(),
             guest_bio: document.getElementById('guest-bio').value.trim(),
-            avatar_data: currentAvatarData
+            avatar_data: currentAvatarData,
+            edit_pin: pin
           })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || '保存に失敗しました');
+        if (!res.ok) {
+          if (data.pin_required) {
+            document.getElementById('edit-pin-row').style.display = 'block';
+          }
+          throw new Error(data.error || '保存に失敗しました');
+        }
+
+        if (data.edit_pin) {
+          localStorage.setItem(getPinStorageKey(vrcName), data.edit_pin);
+          document.getElementById('edit-pin-input').value = data.edit_pin;
+        }
 
         const pill = document.getElementById('visit-pill');
         pill.textContent = `これまでのご来店回数: ${data.visit_count || 1} 回`;
         pill.style.display = 'block';
-        showBanner('プロフィールを保存しました！キャストの画面にも自動で反映されます。', false);
+        const pinNote = data.edit_pin ? `（別端末から編集する際の6桁パスコード: ${data.edit_pin}）` : '';
+        showBanner('プロフィールを保存しました！キャストの画面にも自動で反映されます。' + pinNote, false);
       } catch (err) {
         showBanner('エラー: ' + err.message, true);
       } finally {
