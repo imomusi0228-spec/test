@@ -393,6 +393,13 @@
             </div>
           </div>
 
+          <div id="cast-quick-guide" style="display: none; margin-bottom: 18px; padding: 14px 16px; border-radius: 14px; background: rgba(0, 240, 255, 0.06); border: 1px solid rgba(0, 240, 255, 0.22); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.65;">
+            <div style="font-weight: 700; color: var(--color-cyan); margin-bottom: 6px;">キャスト用 かんたん見方ガイド</div>
+            <div>1. 下の手帳カードから <strong>「名簿・カルテを開く」</strong> を押すと、お客様一覧が表示されます。</div>
+            <div>2. お名前をタップすると、<strong>ゲスト自身の自己紹介・タグ（VIP/常連/要注意）・キャスト専用メモ</strong> を確認・追記できます。</div>
+            <div>3. キャスト専用メモはお客様には一切見えないので、次回話したいことや特徴を安心して残せます。</div>
+          </div>
+
           <div id="books-list" class="books-grid">
             <!-- JavaScriptで動的に生成 -->
           </div>
@@ -410,11 +417,14 @@
           <div class="panel-title-row" style="margin-bottom: 15px; padding-bottom: 10px;">
             <h3 class="panel-title" style="font-size: 1.1rem;">🔑 店舗ID（キャスト招待コード）</h3>
           </div>
-          <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
-            キャストの方にアカウント登録してもらう際、このIDを入力するように伝えてください。
+          <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5;">
+            下の <strong>「キャスト招待URLをコピー」</strong> をDiscord等でスタッフへ送るだけで、店舗IDが自動入力された登録画面が開きます。
           </p>
+          <div style="margin: 12px 0 14px;">
+            <button type="button" class="btn btn-primary btn-sm" style="width: 100%;" onclick="copyCastInviteUrl()">キャスト招待URLをコピー（おすすめ）</button>
+          </div>
           <div class="invite-section">
-            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: bold;">店舗ID（クリックでコピー）:</span>
+            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: bold;">手動入力用の店舗ID（クリックでコピー）:</span>
             <div class="invite-code-box">
               <div id="org-id-display" class="invite-code" onclick="copyOrgId()">取得中...</div>
             </div>
@@ -637,6 +647,9 @@
           document.getElementById('org-id-display').textContent = profile.org_id;
           
           await loadMembers();
+        } else {
+          const guide = document.getElementById('cast-quick-guide');
+          if (guide) guide.style.display = 'block';
         }
 
         // 手帳一覧と出勤キャストの読み込み
@@ -695,11 +708,18 @@
             `;
           }
 
+          const bookIdBtnHtml = userProfile.role === 'master'
+            ? `<button type="button" class="btn-copy-book-id" onclick="copyBookId('${book.id}')">Book ID</button>`
+            : '';
+
           card.innerHTML = `
             <div class="book-card-name">${escapeHTML(book.name)}</div>
+            <div style="margin: 6px 0 10px;">
+              <div style="text-align: center; padding: 8px 12px; border-radius: 10px; background: linear-gradient(135deg, rgba(0,240,255,0.18), rgba(189,0,255,0.2)); border: 1px solid rgba(0,240,255,0.38); color: #fff; font-size: 0.82rem; font-weight: 700;">名簿・カルテを開く →</div>
+            </div>
             <div class="book-card-footer" onclick="event.stopPropagation();" style="flex-wrap: wrap;">
               <div class="book-card-date" style="margin-top: 0; width: 100%; margin-bottom: 6px;">作成日: ${date}</div>
-              <button type="button" class="btn-copy-book-id" onclick="copyBookId('${book.id}')">Book ID</button>
+              ${bookIdBtnHtml}
               <button type="button" class="btn-copy-book-id" style="border-color: rgba(189,0,255,0.45); color: #e2a8ff; background: rgba(189,0,255,0.14);" onclick="copyGuestUrl('${book.id}')">ゲストURL</button>
               <button type="button" class="btn-copy-book-id" style="border-color: rgba(0,255,170,0.4); color: #7fffd4; background: rgba(0,255,170,0.12);" data-book-id="${book.id}" data-book-name="${escapeHTML(book.name)}" onclick="openQrModal(this.dataset.bookId, this.dataset.bookName)">QR表示</button>
             </div>
@@ -1132,6 +1152,18 @@
           alert('コピーに失敗しました: ' + err);
         });
       }
+    }
+
+    // キャスト招待URLのコピー（開くだけで店舗IDが自動入力される）
+    function copyCastInviteUrl() {
+      const orgId = document.getElementById('org-id-display').textContent;
+      if (!orgId || orgId === '取得中...') return;
+      const inviteUrl = `${window.location.origin}/login.html?invite=${encodeURIComponent(orgId)}`;
+      navigator.clipboard.writeText(inviteUrl).then(() => {
+        showToast('キャスト招待URLをコピーしました！スタッフへそのまま共有できます。');
+      }).catch(() => {
+        prompt('キャスト招待URLをコピーしてください:', inviteUrl);
+      });
     }
 
     // リカバリーキー確認・再発行モーダル

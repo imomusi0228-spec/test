@@ -532,7 +532,34 @@
     const DUMMY_DOMAIN = "@gmail.com"; // DNS(MXレコード)チェックを通過するための実在するドメイン
 
     // 起動時に環境設定をAPIから取得して初期化
+    function getSafeNextUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const next = (params.get('next') || '').trim();
+      if (next && !next.startsWith('http://') && !next.startsWith('https://') && !next.startsWith('//')) {
+        return next;
+      }
+      return 'portal.html';
+    }
+
+    function applyInviteParamIfPresent() {
+      const params = new URLSearchParams(window.location.search);
+      const inviteOrgId = (params.get('invite') || '').trim();
+      if (!inviteOrgId) return;
+      switchTab('signup');
+      const castRadio = document.getElementById('role-cast');
+      if (castRadio) {
+        castRadio.checked = true;
+        toggleSignupFields();
+      }
+      const orgInput = document.getElementById('signup-org-id');
+      if (orgInput) {
+        orgInput.value = inviteOrgId;
+      }
+      showSuccess('店舗のキャスト招待URLからアクセスしました！ユーザーID・パスワード・表示名を入力するだけで参加できます。');
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+      applyInviteParamIfPresent();
       await tryInitSupabase();
     });
 
@@ -573,13 +600,13 @@
         document.getElementById('btn-signin-submit').disabled = false;
         document.getElementById('btn-signup-submit').disabled = false;
 
-        // ログイン状態であれば自動でポータルへ
+        // ログイン状態であれば自動でポータル（または指定先）へ
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (session) {
           // 接続URLとキーをlocalStorageに同期（app.jsとの互換用）
           localStorage.setItem('supabase_url', url);
           localStorage.setItem('supabase_key', key);
-          window.location.href = 'portal.html';
+          window.location.href = getSafeNextUrl();
         }
       } catch (err) {
         console.error(err);
@@ -718,8 +745,8 @@
 
         showSuccess('ログインに成功しました！遷移します。');
         setTimeout(() => {
-          window.location.href = 'portal.html';
-        }, 1000);
+          window.location.href = getSafeNextUrl();
+        }, 800);
 
       } catch (err) {
         console.error('[SignIn Error]:', err);
