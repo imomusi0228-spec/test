@@ -385,7 +385,7 @@
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button id="btn-open-license" class="btn btn-outline btn-sm" onclick="openLicenseModal()" style="display: none;">
-                コード入力
+                枠拡張 / コード入力
               </button>
               <button id="btn-create-book" class="btn btn-primary btn-sm" onclick="openCreateBookModal()" style="display: none;">
                 ＋ 新しい手帳を作成
@@ -536,31 +536,52 @@
     </div>
   </div>
 
-  <!-- ライセンスコード入力モーダル -->
+  <!-- ライセンス申請＆コード入力モーダル -->
   <div id="license-modal" class="modal" style="display: none;">
-    <div class="modal-content" style="max-width: 460px;">
+    <div class="modal-content" style="max-width: 500px;">
       <div class="modal-header">
-        <h3 class="modal-title">イベント枠の拡張（ライセンスコード入力）</h3>
+        <h3 class="modal-title">イベント枠の拡張（BOOTH申請 / コード入力）</h3>
         <button class="close-btn" onclick="closeLicenseModal()">×</button>
       </div>
-      <div class="modal-body" style="padding-top: 15px;">
-        <p id="license-modal-desc" style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.6;">
-          BOOTH等でご購入いただいたシリアルコードを入力すると、イベント（手帳）の作成上限枠が即座に拡張されます。
+      <div class="modal-body" style="padding-top: 12px;">
+        <p id="license-modal-desc" style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
+          BOOTHで拡張プランをご購入いただいた方は、注文番号を申請するだけで確認後に自動で枠が解放されます。
         </p>
-        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--panel-border); border-radius: 10px; padding: 10px 14px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.6;">
-          <div>・無料枠：<strong>1個</strong>まで</div>
-          <div>・追加枠コード：<strong>2〜5個</strong>まで段階的に拡張可能</div>
-          <div>・無制限パス：<strong>上限なし</strong>で作成可能</div>
+
+        <!-- セクション1: BOOTH注文番号申請 -->
+        <div style="background: rgba(0, 240, 255, 0.05); border: 1px solid rgba(0, 240, 255, 0.24); border-radius: 12px; padding: 14px;">
+          <div style="font-size: 0.84rem; font-weight: 700; color: var(--color-cyan); margin-bottom: 10px;">BOOTH注文番号で枠解放を申請</div>
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="form-label" for="select-booth-plan">ご購入プラン</label>
+            <select id="select-booth-plan">
+              <option value="set_2">2枠プラン（上限2枠へ拡張 / ¥300）</option>
+              <option value="set_3">3枠プラン（上限3枠へ拡張 / ¥600）</option>
+              <option value="set_4">4枠プラン（上限4枠へ拡張 / ¥800）</option>
+              <option value="set_5">5枠プラン（上限5枠へ拡張 / ¥1,000）</option>
+              <option value="unlimited">無制限パス（上限なし / ¥1,800・セット含む）</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label class="form-label" for="input-booth-order">BOOTH 注文番号</label>
+            <input type="text" id="input-booth-order" class="form-input" placeholder="例: 12345678" style="font-family: monospace;">
+          </div>
+          <div id="booth-req-msg" style="display: none; font-size: 0.78rem; margin-bottom: 8px; padding: 8px 10px; border-radius: 8px;"></div>
+          <button type="button" id="btn-submit-booth-req" class="btn btn-primary btn-sm" style="width: 100%;" onclick="handleSubmitBoothRequest()">申請を送信する</button>
+          <div id="my-booth-requests" style="margin-top: 10px; font-size: 0.76rem; color: var(--text-secondary);"></div>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="input-license-code">シリアルコード</label>
-          <input type="text" id="input-license-code" class="form-input" placeholder="例: VCC-1ADD-XXXX-XXXX" style="font-family: monospace; letter-spacing: 1px; text-transform: uppercase;">
+
+        <!-- セクション2: シリアルコード直接入力 -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--panel-border); border-radius: 12px; padding: 14px;">
+          <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px;">シリアルコードをお持ちの方はこちら</div>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="input-license-code" class="form-input" placeholder="例: VCC-5MAX-XXXX-XXXX" style="flex: 1; font-family: monospace; letter-spacing: 1px; text-transform: uppercase;">
+            <button type="button" id="btn-redeem-license" class="btn btn-outline btn-sm" style="white-space: nowrap;" onclick="handleRedeemLicense()">適用</button>
+          </div>
+          <div id="license-error-msg" style="display: none; margin-top: 8px; font-size: 0.78rem; color: var(--color-pink); background: rgba(255,0,122,0.1); border: 1px solid rgba(255,0,122,0.25); border-radius: 8px; padding: 8px 10px;"></div>
         </div>
-        <div id="license-error-msg" style="display: none; font-size: 0.8rem; color: var(--color-pink); background: rgba(255,0,122,0.1); border: 1px solid rgba(255,0,122,0.25); border-radius: 8px; padding: 8px 12px;"></div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="closeLicenseModal()">閉じる</button>
-        <button id="btn-redeem-license" class="btn btn-primary" onclick="handleRedeemLicense()">コードを適用する</button>
       </div>
     </div>
   </div>
@@ -789,16 +810,102 @@
 
     function openLicenseModal(reasonText) {
       document.getElementById('input-license-code').value = '';
+      document.getElementById('input-booth-order').value = '';
       const errEl = document.getElementById('license-error-msg');
       errEl.style.display = 'none';
       errEl.textContent = '';
+      const reqMsg = document.getElementById('booth-req-msg');
+      reqMsg.style.display = 'none';
+      reqMsg.textContent = '';
       const descEl = document.getElementById('license-modal-desc');
       if (reasonText) {
         descEl.textContent = reasonText;
       } else {
-        descEl.textContent = 'BOOTH等でご購入いただいたシリアルコードを入力すると、イベント（手帳）の作成上限枠が即座に拡張されます。';
+        descEl.textContent = 'BOOTHで拡張プランをご購入いただいた方は、注文番号を申請するだけで確認後に自動で枠が解放されます。';
       }
       document.getElementById('license-modal').style.display = 'flex';
+      loadMyBoothRequests();
+    }
+
+    async function loadMyBoothRequests() {
+      const box = document.getElementById('my-booth-requests');
+      if (!box || !supabaseClient) return;
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        const res = await fetch('/api/request-license', {
+          headers: { 'Authorization': 'Bearer ' + (session ? session.access_token : '') }
+        });
+        const data = await res.json();
+        if (!res.ok || !data.requests || data.requests.length === 0) {
+          box.innerHTML = '';
+          return;
+        }
+        const planLabels = { add_1: '＋1枠', set_2: '2枠プラン', set_3: '3枠プラン', set_4: '4枠プラン', set_5: '5枠プラン', unlimited: '無制限パス' };
+        const stLabels = { pending: '承認待ち', approved: '承認済み', rejected: '却下' };
+        const stColors = { pending: '#ffd966', approved: '#00f0ff', rejected: '#ff007a' };
+        box.innerHTML = '<div style="margin-bottom:4px;font-weight:600;color:var(--text-muted);">最近の申請状況:</div>' +
+          data.requests.slice(0, 4).map(r =>
+            `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(255,255,255,0.06);">
+              <span>#${escapeHTML(r.booth_order_id)} (${planLabels[r.license_type] || r.license_type})</span>
+              <span style="color:${stColors[r.status] || '#fff'};font-weight:600;">${stLabels[r.status] || r.status}</span>
+            </div>`
+          ).join('');
+      } catch (e) {
+        box.innerHTML = '';
+      }
+    }
+
+    async function handleSubmitBoothRequest() {
+      const orderId = document.getElementById('input-booth-order').value.trim();
+      const plan = document.getElementById('select-booth-plan').value;
+      const msgEl = document.getElementById('booth-req-msg');
+      const btn = document.getElementById('btn-submit-booth-req');
+      msgEl.style.display = 'none';
+
+      if (!orderId) {
+        msgEl.textContent = 'BOOTHの注文番号を入力してください。';
+        msgEl.style.background = 'rgba(255,0,122,0.12)';
+        msgEl.style.color = 'var(--color-pink)';
+        msgEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '送信中...';
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        const res = await fetch('/api/request-license', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + (session ? session.access_token : '')
+          },
+          body: JSON.stringify({ booth_order_id: orderId, license_type: plan })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msgEl.textContent = data.error || '申請に失敗しました。';
+          msgEl.style.background = 'rgba(255,0,122,0.12)';
+          msgEl.style.color = 'var(--color-pink)';
+          msgEl.style.display = 'block';
+          return;
+        }
+        document.getElementById('input-booth-order').value = '';
+        msgEl.textContent = data.message || '申請を受け付けました！';
+        msgEl.style.background = 'rgba(0,240,255,0.12)';
+        msgEl.style.color = 'var(--color-cyan)';
+        msgEl.style.display = 'block';
+        showToast('枠解放の申請を送信しました！');
+        await loadMyBoothRequests();
+      } catch (err) {
+        msgEl.textContent = '通信エラー: ' + err.message;
+        msgEl.style.background = 'rgba(255,0,122,0.12)';
+        msgEl.style.color = 'var(--color-pink)';
+        msgEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '申請を送信する';
+      }
     }
 
     function closeLicenseModal() {
