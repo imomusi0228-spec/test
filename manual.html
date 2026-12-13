@@ -223,7 +223,7 @@
       <span class="step-num">1</span>
       <span class="step-title">顧客管理ポータルでのアカウント作成と手帳ID（Book ID）の取得</span>
       <p>
-        1. 顧客管理ポータル（<a href="https://test-sepia-three-75.vercel.app" target="_blank">https://test-sepia-three-75.vercel.app</a>）にアクセスし、新規アカウント登録を行います。<br>
+        1. 顧客管理ポータル（<a href="https://vrc-cast-companion.vercel.app" target="_blank">https://vrc-cast-companion.vercel.app</a>）にアクセスし、新規アカウント登録を行います。<br>
         ※ <strong>【重要】</strong> アカウント登録の完了時に、画面に <strong>「リカバリーキー（復元コード）」</strong> が発行されます。パスワードを忘れた際の救済に必要となりますので、必ずコピーして安全な場所に保管してください。<br>
         2. ログイン後、ポータル画面の「＋ 新しい手帳を作成」から名簿を作成します。<br>
         3. 作成された手帳カードの右下にある <strong>「Book ID コピー」</strong> ボタンをクリックして <strong>手帳ID（Book ID）</strong> をコピーします。
@@ -241,7 +241,7 @@
         3. 開いたウィンドウに、以下の設定項目を入力します：
       </p>
       <ul>
-        <li><b>接続先 API URL</b> : 初期設定のままで問題ありません（<code>https://test-sepia-three-75.vercel.app/api</code>）。</li>
+        <li><b>接続先 API URL</b> : 初期設定のままで問題ありません（<code>https://vrc-cast-companion.vercel.app/api</code>）。</li>
         <li><b>手帳ID (Book ID)</b> : Step 1でコピーした <b>手帳ID（Book ID）</b> を貼り付けます。</li>
         <li><b>キャスト暗証番号</b> : 臨時キャストが手動解除する際の任意の <b>暗証番号（4桁の数字など）</b> を入力します。</li>
         <li><b>管理者VRChat名</b> : 暗証番号なしで自動でキャスト画面を開くVRChat表示名（カンマ区切り、任意）。</li>
@@ -263,6 +263,12 @@
     </div>
 
     <h2>3. 動作仕様</h2>
+    <h3>イベント（手帳）作成枠とライセンス拡張</h3>
+    <p>
+      アカウント作成直後は <strong>1イベント（1枠）まで無料</strong> でご利用いただけます。<br>
+      複数のイベントや店舗の名簿を同じアカウントで管理したい場合は、ポータル画面の <strong>「コード入力」</strong> ボタンからシリアルコードを入力することで、<strong>2〜5枠への段階拡張</strong> または <strong>無制限パス</strong> を即座に解放できます。
+    </p>
+
     <h3>パスワードを忘れた場合（リカバリーキーの確認・再設定）</h3>
     <p>
       パスワードを忘れてログインできなくなった場合、ログイン画面の「パスワードを忘れた場合」から <strong>ユーザーID</strong> と <strong>リカバリーキー（<code>RC-XXXX-XXXX-XXXX</code>）</strong> を入力して再設定できます。<br>

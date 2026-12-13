@@ -378,11 +378,19 @@
       <!-- 左側：手帳（名簿データベース）一覧 -->
       <main>
         <section class="panel">
-          <div class="panel-title-row">
-            <h2 class="panel-title">📖 管理している手帳（名簿）</h2>
-            <button id="btn-create-book" class="btn btn-primary btn-sm" onclick="openCreateBookModal()" style="display: none;">
-              ＋ 新しい手帳を作成
-            </button>
+          <div class="panel-title-row" style="flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <h2 class="panel-title">📖 管理している手帳（名簿）</h2>
+              <span id="book-slot-badge" style="font-size: 0.78rem; padding: 4px 10px; border-radius: 20px; background: rgba(0, 240, 255, 0.12); border: 1px solid rgba(0, 240, 255, 0.3); color: var(--color-cyan); font-weight: 600;">利用枠: -</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <button id="btn-open-license" class="btn btn-outline btn-sm" onclick="openLicenseModal()" style="display: none;">
+                コード入力
+              </button>
+              <button id="btn-create-book" class="btn btn-primary btn-sm" onclick="openCreateBookModal()" style="display: none;">
+                ＋ 新しい手帳を作成
+              </button>
+            </div>
           </div>
 
           <div id="books-list" class="books-grid">
@@ -497,6 +505,35 @@
     </div>
   </div>
 
+  <!-- ライセンスコード入力モーダル -->
+  <div id="license-modal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title">イベント枠の拡張（ライセンスコード入力）</h3>
+        <button class="close-btn" onclick="closeLicenseModal()">×</button>
+      </div>
+      <div class="modal-body" style="padding-top: 15px;">
+        <p id="license-modal-desc" style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.6;">
+          BOOTH等でご購入いただいたシリアルコードを入力すると、イベント（手帳）の作成上限枠が即座に拡張されます。
+        </p>
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--panel-border); border-radius: 10px; padding: 10px 14px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.6;">
+          <div>・無料枠：<strong>1個</strong>まで</div>
+          <div>・追加枠コード：<strong>2〜5個</strong>まで段階的に拡張可能</div>
+          <div>・無制限パス：<strong>上限なし</strong>で作成可能</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="input-license-code">シリアルコード</label>
+          <input type="text" id="input-license-code" class="form-input" placeholder="例: VCC-1ADD-XXXX-XXXX" style="font-family: monospace; letter-spacing: 1px; text-transform: uppercase;">
+        </div>
+        <div id="license-error-msg" style="display: none; font-size: 0.8rem; color: var(--color-pink); background: rgba(255,0,122,0.1); border: 1px solid rgba(255,0,122,0.25); border-radius: 8px; padding: 8px 12px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeLicenseModal()">閉じる</button>
+        <button id="btn-redeem-license" class="btn btn-primary" onclick="handleRedeemLicense()">コードを適用する</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 新規手帳作成モーダル -->
   <div id="create-book-modal" class="modal" style="display: none;">
     <div class="modal-content" style="max-width: 400px;">
@@ -522,6 +559,7 @@
     let currentUser = null;
     let userProfile = null;
     let userOrg = null;
+    let currentBookCount = 0;
 
     document.addEventListener('DOMContentLoaded', async () => {
       await initPortal();
@@ -592,7 +630,8 @@
 
         // 権限に応じたUI制御
         if (profile.role === 'master') {
-          document.getElementById('btn-create-book').style.display = 'block';
+          document.getElementById('btn-create-book').style.display = 'inline-flex';
+          document.getElementById('btn-open-license').style.display = 'inline-flex';
           document.getElementById('panel-invite').style.display = 'block';
           document.getElementById('panel-members').style.display = 'block';
           document.getElementById('org-id-display').textContent = profile.org_id;
@@ -625,6 +664,9 @@
           .order('created_at', { ascending: true });
 
         if (error) throw error;
+
+        currentBookCount = (books && books.length) ? books.length : 0;
+        updateBookSlotBadge();
 
         if (!books || books.length === 0) {
           noBooks.style.display = 'block';
@@ -672,8 +714,107 @@
       }
     }
 
+    function getOrgMaxBooks() {
+      if (userOrg && typeof userOrg.max_books === 'number') {
+        return userOrg.max_books;
+      }
+      return 1;
+    }
+
+    function updateBookSlotBadge() {
+      const badge = document.getElementById('book-slot-badge');
+      if (!badge) return;
+      const maxBooks = getOrgMaxBooks();
+      if (maxBooks === -1) {
+        badge.textContent = `無制限パス (${currentBookCount}件)`;
+        badge.style.background = 'rgba(189, 0, 255, 0.16)';
+        badge.style.borderColor = 'rgba(189, 0, 255, 0.45)';
+        badge.style.color = '#e2a8ff';
+      } else {
+        badge.textContent = `利用枠: ${currentBookCount} / ${maxBooks}`;
+        if (currentBookCount >= maxBooks) {
+          badge.style.background = 'rgba(255, 0, 122, 0.14)';
+          badge.style.borderColor = 'rgba(255, 0, 122, 0.4)';
+          badge.style.color = 'var(--color-pink)';
+        } else {
+          badge.style.background = 'rgba(0, 240, 255, 0.12)';
+          badge.style.borderColor = 'rgba(0, 240, 255, 0.3)';
+          badge.style.color = 'var(--color-cyan)';
+        }
+      }
+    }
+
+    function openLicenseModal(reasonText) {
+      document.getElementById('input-license-code').value = '';
+      const errEl = document.getElementById('license-error-msg');
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+      const descEl = document.getElementById('license-modal-desc');
+      if (reasonText) {
+        descEl.textContent = reasonText;
+      } else {
+        descEl.textContent = 'BOOTH等でご購入いただいたシリアルコードを入力すると、イベント（手帳）の作成上限枠が即座に拡張されます。';
+      }
+      document.getElementById('license-modal').style.display = 'flex';
+    }
+
+    function closeLicenseModal() {
+      document.getElementById('license-modal').style.display = 'none';
+    }
+
+    async function handleRedeemLicense() {
+      const input = document.getElementById('input-license-code');
+      const code = input.value.trim().toUpperCase();
+      const errEl = document.getElementById('license-error-msg');
+      const btn = document.getElementById('btn-redeem-license');
+      errEl.style.display = 'none';
+
+      if (!code) {
+        errEl.textContent = 'シリアルコードを入力してください。';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '検証中...';
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        const res = await fetch('/api/redeem-license', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + (session ? session.access_token : '')
+          },
+          body: JSON.stringify({ code })
+        });
+        const result = await res.json();
+        if (!res.ok) {
+          errEl.textContent = result.error || 'コードの適用に失敗しました。';
+          errEl.style.display = 'block';
+          return;
+        }
+        if (userOrg) {
+          userOrg.max_books = result.max_books;
+        }
+        updateBookSlotBadge();
+        closeLicenseModal();
+        showToast(result.message || 'ライセンスコードを適用しました！');
+      } catch (err) {
+        errEl.textContent = '通信エラーが発生しました: ' + err.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'コードを適用する';
+      }
+    }
+
     // 新規手帳の作成
     function openCreateBookModal() {
+      const maxBooks = getOrgMaxBooks();
+      if (maxBooks !== -1 && currentBookCount >= maxBooks) {
+        openLicenseModal(`現在の上限（${maxBooks}枠）に達しています。追加枠コードまたは無制限パスを入力すると新しいイベント手帳を作成できます。`);
+        return;
+      }
       document.getElementById('new-book-name').value = '';
       document.getElementById('create-book-modal').style.display = 'flex';
     }
@@ -691,15 +832,24 @@
       }
 
       try {
-        const { data, error } = await supabaseClient
-          .from('books')
-          .insert({
-            org_id: userProfile.org_id,
-            name: name
-          })
-          .select();
-
-        if (error) throw error;
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        const res = await fetch('/api/create-book', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + (session ? session.access_token : '')
+          },
+          body: JSON.stringify({ name })
+        });
+        const result = await res.json();
+        if (!res.ok) {
+          if (result.code === 'BOOK_LIMIT_REACHED') {
+            closeCreateBookModal();
+            openLicenseModal(result.error);
+            return;
+          }
+          throw new Error(result.error || '手帳の作成に失敗しました。');
+        }
 
         showToast(`手帳「${name}」を作成しました！`);
         closeCreateBookModal();

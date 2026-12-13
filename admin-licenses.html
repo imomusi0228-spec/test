@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VRC Cast Companion - ライセンスコード発行管理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body {
+      display: block;
+      padding: 32px 20px;
+    }
+    .admin-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--panel-highlight);
+      border-radius: 18px;
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+    }
+    .card h1, .card h2 {
+      font-size: 1.25rem;
+      margin-bottom: 14px;
+      color: var(--text-primary);
+    }
+    .grid-form {
+      display: grid;
+      grid-template-columns: 1.5fr 0.7fr 1.5fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    @media (max-width: 780px) {
+      .grid-form { grid-template-columns: 1fr; }
+    }
+    .code-box {
+      background: rgba(8, 8, 16, 0.65);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      color: var(--color-cyan);
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .badge-unused {
+      background: rgba(0, 240, 255, 0.14);
+      color: var(--color-cyan);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+    }
+    .badge-used {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .stats-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+    .err-banner {
+      display: none;
+      background: rgba(255, 0, 122, 0.12);
+      border: 1px solid rgba(255, 0, 122, 0.35);
+      color: var(--color-pink);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-glow bg-glow-1"></div>
+  <div class="ambient-glow bg-glow-2"></div>
+
+  <div class="admin-wrap">
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h1 style="margin-bottom: 4px;">VRC Cast Companion ライセンスコード発行管理</h1>
+          <div style="font-size: 0.8rem; color: var(--text-secondary);">BOOTH販売用シリアルコード（1〜5枠拡張 / 無制限パス）の一括生成・使用状況管理</div>
+        </div>
+        <a href="portal.html" class="btn-outline">ポータルへ戻る</a>
+      </div>
+    </div>
+
+    <div id="err-banner" class="err-banner"></div>
+
+    <!-- 管理者認証 -->
+    <div id="auth-card" class="card">
+      <h2>管理者ログイン</h2>
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px;">
+        Vercel環境変数 <code>ADMIN_LICENSE_SECRET</code> に設定した管理者シークレットキーを入力してください。
+      </p>
+      <div style="display: flex; gap: 10px; max-width: 520px;">
+        <input type="password" id="admin-secret-input" placeholder="管理者シークレットキー" style="flex: 1;" onkeydown="if(event.key==='Enter') loginAdmin()">
+        <button class="btn btn-primary" onclick="loginAdmin()">認証して開く</button>
+      </div>
+    </div>
+
+    <!-- メイン管理UI -->
+    <div id="main-area" style="display: none;">
+      <div class="card">
+        <h2>シリアルコードを一括発行</h2>
+        <div class="grid-form">
+          <div class="form-group">
+            <label for="gen-type">ライセンス種別</label>
+            <select id="gen-type">
+              <option value="add_1">＋1枠 追加コード（最大5枠まで）</option>
+              <option value="set_2">2枠プラン（上限2枠へ拡張）</option>
+              <option value="set_3">3枠プラン（上限3枠へ拡張）</option>
+              <option value="set_4">4枠プラン（上限4枠へ拡張）</option>
+              <option value="set_5">5枠プラン（上限5枠へ拡張）</option>
+              <option value="unlimited">無制限パス（上限なし）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="gen-count">発行枚数 (1〜100)</label>
+            <input type="text" id="gen-count" value="10">
+          </div>
+          <div class="form-group">
+            <label for="gen-memo">管理メモ（任意）</label>
+            <input type="text" id="gen-memo" placeholder="例: BOOTH 2026年12月出品分">
+          </div>
+          <button id="btn-generate" class="btn btn-primary" style="height: 42px;" onclick="generateCodes()">一括発行する</button>
+        </div>
+
+        <div id="generated-result" style="display: none; margin-top: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <strong style="font-size: 0.88rem; color: var(--color-cyan);">発行完了！（BOOTH出品用にコピーまたはCSV保存してください）</strong>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn-outline" onclick="copyGenerated()">すべてコピー</button>
+              <button class="btn-outline" onclick="downloadGeneratedCsv()">CSVダウンロード</button>
+            </div>
+          </div>
+          <div id="generated-box" class="code-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <h2 style="margin-bottom: 0;">発行済みコード一覧</h2>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select id="filter-status" onchange="renderTable()" style="padding: 6px 10px; font-size: 0.8rem;">
+              <option value="all">すべて表示</option>
+              <option value="unused">未使用のみ</option>
+              <option value="used">使用済みのみ</option>
+            </select>
+            <button class="btn-outline" onclick="fetchKeys()">再読み込み</button>
+          </div>
+        </div>
+        <div id="stats-row" class="stats-row"></div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>シリアルコード</th>
+                <th>種別</th>
+                <th>状態</th>
+                <th>メモ</th>
+                <th>発行日時</th>
+                <th>使用日時</th>
+              </tr>
+            </thead>
+            <tbody id="keys-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" style="display: none;"></div>
+
+  <script>
+    const TYPE_LABEL = {
+      add_1: '＋1枠追加 (最大5枠)',
+      set_2: '2枠プラン',
+      set_3: '3枠プラン',
+      set_4: '4枠プラン',
+      set_5: '5枠プラン',
+      unlimited: '無制限パス'
+    };
+
+    let adminSecret = sessionStorage.getItem('vcc_admin_secret') || '';
+    let allKeys = [];
+    let lastGenerated = [];
+
+    if (adminSecret) {
+      document.getElementById('admin-secret-input').value = adminSecret;
+      loginAdmin();
+    }
+
+    function showErr(msg) {
+      const el = document.getElementById('err-banner');
+      if (!msg) { el.style.display = 'none'; return; }
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.style.display = 'none';
+      void t.offsetWidth;
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2800);
+    }
+
+    async function loginAdmin() {
+      showErr('');
+      const secret = document.getElementById('admin-secret-input').value.trim();
+      if (!secret) { showErr('管理者シークレットキーを入力してください。'); return; }
+      adminSecret = secret;
+      const ok = await fetchKeys();
+      if (ok) {
+        sessionStorage.setItem('vcc_admin_secret', adminSecret);
+        document.getElementById('auth-card').style.display = 'none';
+        document.getElementById('main-area').style.display = 'block';
+      }
+    }
+
+    async function fetchKeys() {
+      showErr('');
+      try {
+        const res = await fetch('/api/admin-licenses', {
+          headers: { 'X-Admin-Secret': adminSecret }
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showErr(data.error || '認証に失敗しました。');
+          return false;
+        }
+        allKeys = data.keys || [];
+        renderTable();
+        return true;
+      } catch (e) {
+        showErr('通信エラー: ' + e.message);
+        return false;
+      }
+    }
+
+    async function generateCodes() {
+      showErr('');
+      const type = document.getElementById('gen-type').value;
+      const count = parseInt(document.getElementById('gen-count').value, 10) || 1;
+      const memo = document.getElementById('gen-memo').value.trim();
+      const btn = document.getElementById('btn-generate');
+      btn.disabled = true;
+      btn.textContent = '発行中...';
+
+      try {
+        const res = await fetch('/api/admin-licenses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Secret': adminSecret
+          },
+          body: JSON.stringify({ license_type: type, count, memo })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showErr(data.error || '発行に失敗しました。');
+          return;
+        }
+        lastGenerated = data.generated || [];
+        document.getElementById('generated-box').textContent = lastGenerated.map(x => x.code).join('\n');
+        document.getElementById('generated-result').style.display = 'block';
+        showToast(`${lastGenerated.length}件のシリアルコードを発行しました！`);
+        await fetchKeys();
+      } catch (e) {
+        showErr('通信エラー: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '一括発行する';
+      }
+    }
+
+    function copyGenerated() {
+      if (!lastGenerated.length) return;
+      navigator.clipboard.writeText(lastGenerated.map(x => x.code).join('\n')).then(() => {
+        showToast('発行したコードをすべてコピーしました！');
+      });
+    }
+
+    function downloadGeneratedCsv() {
+      if (!lastGenerated.length) return;
+      const header = 'code,license_type,label,memo,created_at';
+      const rows = lastGenerated.map(x =>
+        `"${x.code}","${x.license_type}","${TYPE_LABEL[x.license_type] || x.license_type}","${(x.memo || '').replace(/"/g, '""')}","${x.created_at}"`
+      );
+      const csv = '\uFEFF' + [header, ...rows].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vcc_licenses_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderTable() {
+      const filter = document.getElementById('filter-status').value;
+      const unusedCount = allKeys.filter(k => !k.is_used).length;
+      const usedCount = allKeys.filter(k => k.is_used).length;
+      document.getElementById('stats-row').innerHTML =
+        `<span>合計: <strong>${allKeys.length}</strong>件</span>` +
+        `<span>未使用: <strong style="color:var(--color-cyan);">${unusedCount}</strong>件</span>` +
+        `<span>使用済み: <strong>${usedCount}</strong>件</span>`;
+
+      const filtered = allKeys.filter(k => {
+        if (filter === 'unused') return !k.is_used;
+        if (filter === 'used') return k.is_used;
+        return true;
+      });
+
+      const tbody = document.getElementById('keys-tbody');
+      tbody.innerHTML = filtered.map(k => {
+        const created = k.created_at ? new Date(k.created_at).toLocaleString('ja-JP') : '-';
+        const usedAt = k.used_at ? new Date(k.used_at).toLocaleString('ja-JP') : '-';
+        const statusBadge = k.is_used
+          ? '<span class="badge badge-used">使用済み</span>'
+          : '<span class="badge badge-unused">未使用</span>';
+        return `<tr>
+          <td style="font-family:monospace; color:var(--color-cyan); cursor:pointer;" title="クリックでコピー" onclick="navigator.clipboard.writeText('${k.code}');showToast('コピーしました: ${k.code}');">${k.code}</td>
+          <td>${TYPE_LABEL[k.license_type] || k.license_type}</td>
+          <td>${statusBadge}</td>
+          <td style="color:var(--text-secondary);">${(k.memo || '').replace(/</g, '&lt;')}</td>
+          <td style="color:var(--text-muted);">${created}</td>
+          <td style="color:var(--text-muted);">${usedAt}</td>
+        </tr>`;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
