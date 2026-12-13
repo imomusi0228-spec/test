@@ -130,14 +130,42 @@
       background: rgba(10, 10, 18, 0.4);
       border: 1px solid var(--panel-border);
       border-radius: 16px;
-      padding: 24px;
+      padding: 22px;
       cursor: pointer;
       transition: var(--transition-smooth);
       position: relative;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      height: 160px;
+      min-height: 175px;
+    }
+
+    .book-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .btn-copy-book-id {
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--color-cyan);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      white-space: nowrap;
+    }
+
+    .btn-copy-book-id:hover {
+      background: rgba(0, 240, 255, 0.25);
+      box-shadow: var(--glow-cyan);
     }
 
     .book-card::before {
@@ -339,8 +367,10 @@
           </div>
         </div>
       </div>
-      <div>
-        <button onclick="handleLogout()" class="btn btn-outline">🚪 ログアウト</button>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <a href="vrc-cast-companion.zip" download class="btn btn-primary btn-sm" style="text-decoration: none;">VRChat連携アセット (ZIP)</a>
+        <a href="manual.html" target="_blank" class="btn btn-outline btn-sm" style="text-decoration: none;">取扱説明書</a>
+        <button onclick="handleLogout()" class="btn btn-outline btn-sm">ログアウト</button>
       </div>
     </header>
 
@@ -563,14 +593,17 @@
           if (userProfile.role === 'master') {
             actionsHTML = `
               <div class="book-card-actions" onclick="event.stopPropagation();">
-                <button class="btn-delete-book" title="手帳を削除" onclick="handleDeleteBook('${book.id}', '${escapeHTML(book.name)}')">🗑️ 削除</button>
+                <button class="btn-delete-book" title="手帳を削除" data-book-id="${book.id}" data-book-name="${escapeHTML(book.name)}" onclick="handleDeleteBook(this.dataset.bookId, this.dataset.bookName)">削除</button>
               </div>
             `;
           }
 
           card.innerHTML = `
             <div class="book-card-name">${escapeHTML(book.name)}</div>
-            <div class="book-card-date">作成日: ${date}</div>
+            <div class="book-card-footer" onclick="event.stopPropagation();">
+              <div class="book-card-date" style="margin-top: 0;">作成日: ${date}</div>
+              <button type="button" class="btn-copy-book-id" onclick="copyBookId('${book.id}')">Book ID コピー</button>
+            </div>
             ${actionsHTML}
           `;
 
@@ -618,6 +651,15 @@
       } catch (err) {
         alert('手帳の作成に失敗しました: ' + err.message);
       }
+    }
+
+    // 手帳ID（Book ID）をクリップボードにコピー
+    function copyBookId(bookId) {
+      navigator.clipboard.writeText(bookId).then(() => {
+        showToast('Book ID（手帳ID）をコピーしました！Unityのセットアップ画面に貼り付けてください。');
+      }).catch(() => {
+        prompt('Book ID をコピーしてください:', bookId);
+      });
     }
 
     // 手帳の削除
