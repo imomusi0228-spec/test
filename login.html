@@ -413,6 +413,12 @@
 
       <!-- 3. パスワード再設定フォーム -->
       <form id="form-reset" style="display: none;" onsubmit="handleResetPassword(event)">
+        <div style="background: rgba(0, 240, 255, 0.06); border: 1px solid rgba(0, 240, 255, 0.22); border-radius: 12px; padding: 12px 14px; margin-bottom: 18px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.55;">
+          <div style="font-weight: 700; color: var(--color-cyan); margin-bottom: 4px;">リカバリーキー（復元コード）の入手・確認方法</div>
+          ・<strong>新規アカウント作成完了時</strong>に画面へ表示された <code>RC-XXXX-XXXX-XXXX</code> 形式のコードです。<br>
+          ・保存時のファイル名：<code>VRC_Cast_Companion_RecoveryKey_〜.txt</code><br>
+          ・別端末でログイン中の場合は、ポータル右上の <strong>「リカバリーキー」</strong> ボタンからいつでも確認・再発行できます。
+        </div>
         <div class="form-group">
           <label class="form-label" for="reset-username">ユーザーID</label>
           <input type="text" id="reset-username" class="form-input" placeholder="例: taro123" required autocomplete="username">
@@ -872,6 +878,31 @@
       });
     }
 
+    // リカバリーキーをテキストファイルとしてダウンロード保存
+    function downloadSignupRecoveryKey() {
+      const keyText = document.getElementById('display-recovery-key').textContent;
+      const username = (document.getElementById('signup-username').value || 'user').trim();
+      const text = [
+        '=== VRC Cast Companion リカバリーキー（パスワード復元コード） ===',
+        `ユーザーID : ${username}`,
+        `リカバリーキー : ${keyText}`,
+        `発行日時 : ${new Date().toLocaleString('ja-JP')}`,
+        '',
+        '※ パスワードを忘れた際、ログイン画面の「パスワードを忘れた場合」から',
+        '   上記のユーザーIDとリカバリーキーを入力して再設定できます。',
+        '※ ログイン後のポータル画面右上「リカバリーキー」からいつでも再確認・再発行できます。'
+      ].join('\r\n');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `VRC_Cast_Companion_RecoveryKey_${username}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     // パスワード表示トグル (SVGアイコン切替)
     const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
     const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
@@ -934,17 +965,21 @@
         <h3 style="font-size: 1.4rem; color: var(--color-cyan); margin-top: 15px; font-weight: 700;">アカウント作成完了！</h3>
       </div>
       <div class="modal-body" style="text-align: center; margin-top: 15px;">
-        <p style="font-size: 0.85rem; color: var(--text-primary); line-height: 1.6; margin-bottom: 20px;">
+        <p style="font-size: 0.85rem; color: var(--text-primary); line-height: 1.6; margin-bottom: 18px;">
           パスワードを忘れた際、アカウントを救済するための大切な <strong>リカバリーキー（復元コード）</strong> です。<br>
-          再発行はできませんので、必ず安全な場所にコピーして保管してください。
+          下のボタンからコピー、またはテキストファイルで保存しておいてください。<br>
+          <span style="font-size: 0.78rem; color: var(--text-secondary);">※ログイン後はポータル画面右上の「リカバリーキー」からいつでも確認・再発行できます。</span>
         </p>
         
-        <div style="background: rgba(10, 10, 18, 0.6); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 15px; margin-bottom: 25px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+        <div style="background: rgba(10, 10, 18, 0.6); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 15px; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
           <span id="display-recovery-key" style="font-family: monospace; font-size: 1.25rem; font-weight: 700; color: var(--color-cyan); letter-spacing: 1px;">RC-XXXX-XXXX-XXXX</span>
-          <button onclick="copyRecoveryKey()" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.75rem; border-radius: 8px;">コピー</button>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: center; margin-bottom: 22px;">
+          <button type="button" onclick="copyRecoveryKey()" class="btn btn-secondary" style="flex: 1; padding: 9px 12px; font-size: 0.82rem; border-radius: 8px;">キーをコピー</button>
+          <button type="button" onclick="downloadSignupRecoveryKey()" class="btn" style="flex: 1; padding: 9px 12px; font-size: 0.82rem; border-radius: 8px;">テキスト(.txt)で保存</button>
         </div>
         
-        <button id="btn-recovery-confirm" class="action-btn" style="margin-top: 0;">控えたのでポータルに進む ➡️</button>
+        <button id="btn-recovery-confirm" class="action-btn" style="margin-top: 0;">控えたのでポータルに進む</button>
       </div>
     </div>
   </div>

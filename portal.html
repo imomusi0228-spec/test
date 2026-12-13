@@ -368,8 +368,7 @@
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <a href="vrc-cast-companion.zip" download class="btn btn-primary btn-sm" style="text-decoration: none;">VRChat連携パッケージ (ZIP)</a>
-        <a href="VRC_Cast_Companion.unitypackage" download class="btn btn-outline btn-sm" style="text-decoration: none;">UnityPackage単体</a>
+        <button onclick="openRecoveryKeyModal()" class="btn btn-outline btn-sm">リカバリーキー</button>
         <a href="manual.html" target="_blank" class="btn btn-outline btn-sm" style="text-decoration: none;">取扱説明書</a>
         <button onclick="handleLogout()" class="btn btn-outline btn-sm">ログアウト</button>
       </div>
@@ -463,6 +462,37 @@
         <button class="btn btn-secondary btn-sm" onclick="copyCurrentQrUrl()">URLコピー</button>
         <button class="btn btn-primary btn-sm" onclick="downloadQrPng()">PNG画像を保存</button>
         <button class="btn btn-outline btn-sm" onclick="closeQrModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- リカバリーキー確認・再発行モーダル -->
+  <div id="recovery-key-modal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title">リカバリーキー（パスワード復元コード）</h3>
+        <button class="close-btn" onclick="closeRecoveryKeyModal()">×</button>
+      </div>
+      <div class="modal-body" style="padding-top: 15px;">
+        <p style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px;">
+          パスワードを忘れた際に、ログイン画面の「パスワードを忘れた場合」から再設定するための復元コードです。<br>
+          他人に見られない安全な場所へコピー、またはテキストファイルで保存しておいてください。
+        </p>
+        <div style="background: rgba(10, 10, 18, 0.55); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <span id="portal-recovery-key-text" style="font-family: monospace; font-size: 1.1rem; font-weight: 700; color: var(--color-cyan); letter-spacing: 1px;">RC-••••-••••-••••</span>
+          <button type="button" id="btn-toggle-portal-recovery" class="btn btn-outline btn-sm" onclick="togglePortalRecoveryVisibility()">表示する</button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+          <button type="button" class="btn btn-primary btn-sm" style="flex: 1;" onclick="copyPortalRecoveryKey()">キーをコピー</button>
+          <button type="button" class="btn btn-outline btn-sm" style="flex: 1;" onclick="downloadPortalRecoveryKey()">テキスト(.txt)で保存</button>
+        </div>
+        <div style="border-top: 1px solid var(--panel-border); padding-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <span style="font-size: 0.76rem; color: var(--text-muted);">漏洩の心配がある場合や未発行の場合は再発行できます</span>
+          <button type="button" id="btn-regenerate-recovery" class="btn btn-outline btn-sm" style="white-space: nowrap; border-color: rgba(255, 0, 122, 0.35); color: var(--color-pink);" onclick="regeneratePortalRecoveryKey()">再発行</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeRecoveryKeyModal()">閉じる</button>
       </div>
     </div>
   </div>
@@ -951,6 +981,130 @@
         }).catch(err => {
           alert('コピーに失敗しました: ' + err);
         });
+      }
+    }
+
+    // リカバリーキー確認・再発行モーダル
+    let portalRecoveryVisible = false;
+
+    function generateNewRecoveryKey() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const seg = () => {
+        let s = '';
+        for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s;
+      };
+      return `RC-${seg()}-${seg()}-${seg()}`;
+    }
+
+    function getCurrentRecoveryKey() {
+      return (currentUser && currentUser.user_metadata && currentUser.user_metadata.recovery_key) || '';
+    }
+
+    function renderPortalRecoveryKey() {
+      const el = document.getElementById('portal-recovery-key-text');
+      const toggleBtn = document.getElementById('btn-toggle-portal-recovery');
+      const key = getCurrentRecoveryKey();
+      if (!key) {
+        el.textContent = '未発行（「再発行」を押してください）';
+        toggleBtn.style.display = 'none';
+        return;
+      }
+      toggleBtn.style.display = 'inline-block';
+      if (portalRecoveryVisible) {
+        el.textContent = key;
+        toggleBtn.textContent = '隠す';
+      } else {
+        el.textContent = 'RC-••••-••••-••••';
+        toggleBtn.textContent = '表示する';
+      }
+    }
+
+    function openRecoveryKeyModal() {
+      portalRecoveryVisible = false;
+      renderPortalRecoveryKey();
+      document.getElementById('recovery-key-modal').style.display = 'flex';
+    }
+
+    function closeRecoveryKeyModal() {
+      portalRecoveryVisible = false;
+      document.getElementById('recovery-key-modal').style.display = 'none';
+    }
+
+    function togglePortalRecoveryVisibility() {
+      portalRecoveryVisible = !portalRecoveryVisible;
+      renderPortalRecoveryKey();
+    }
+
+    function copyPortalRecoveryKey() {
+      const key = getCurrentRecoveryKey();
+      if (!key) {
+        alert('リカバリーキーが未発行です。「再発行」ボタンから発行してください。');
+        return;
+      }
+      navigator.clipboard.writeText(key).then(() => {
+        showToast('リカバリーキーをコピーしました！');
+      }).catch(err => {
+        alert('コピーに失敗しました: ' + err);
+      });
+    }
+
+    function downloadPortalRecoveryKey() {
+      const key = getCurrentRecoveryKey();
+      if (!key) {
+        alert('リカバリーキーが未発行です。「再発行」ボタンから発行してください。');
+        return;
+      }
+      const uname = (currentUser && currentUser.user_metadata && currentUser.user_metadata.username) || (userProfile && userProfile.display_name) || 'user';
+      const text = [
+        '=== VRC Cast Companion リカバリーキー（パスワード復元コード） ===',
+        `ユーザーID : ${uname}`,
+        `リカバリーキー : ${key}`,
+        `保存日時 : ${new Date().toLocaleString('ja-JP')}`,
+        '',
+        '※ パスワードを忘れた際、ログイン画面の「パスワードを忘れた場合」から',
+        '   上記のユーザーIDとリカバリーキーを入力して再設定できます。',
+        '※ 大切な情報ですので他人には共有しないでください。'
+      ].join('\r\n');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `VRC_Cast_Companion_RecoveryKey_${uname}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('リカバリーキーをテキストファイルで保存しました！');
+    }
+
+    async function regeneratePortalRecoveryKey() {
+      const existing = getCurrentRecoveryKey();
+      const msg = existing
+        ? '新しいリカバリーキーを再発行しますか？\n※これまでの古いリカバリーキーは使えなくなります。'
+        : 'このアカウント用のリカバリーキーを発行しますか？';
+      if (!confirm(msg)) return;
+
+      const btn = document.getElementById('btn-regenerate-recovery');
+      btn.disabled = true;
+      try {
+        const newKey = generateNewRecoveryKey();
+        const { data, error } = await supabaseClient.auth.updateUser({
+          data: { recovery_key: newKey }
+        });
+        if (error) throw error;
+        if (data && data.user) {
+          currentUser = data.user;
+        } else if (currentUser) {
+          currentUser.user_metadata = Object.assign({}, currentUser.user_metadata, { recovery_key: newKey });
+        }
+        portalRecoveryVisible = true;
+        renderPortalRecoveryKey();
+        showToast('新しいリカバリーキーを発行しました！必ず保存してください。');
+      } catch (err) {
+        alert('リカバリーキーの発行に失敗しました: ' + err.message);
+      } finally {
+        btn.disabled = false;
       }
     }
 
