@@ -716,7 +716,13 @@
         }, 1000);
 
       } catch (err) {
-        showError('ログイン失敗: ユーザーIDまたはパスワードが違います。');
+        console.error('[SignIn Error]:', err);
+        const msg = (err && err.message) ? err.message : '';
+        if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed') || err instanceof TypeError) {
+          showError('サーバー（データベース）に接続できません。データベースが一時停止（Paused）中か、通信障害が発生している可能性があります。');
+        } else {
+          showError('ログイン失敗: ユーザーIDまたはパスワードが違います。');
+        }
         setLoading(submitBtn, loading, false);
       }
     }
