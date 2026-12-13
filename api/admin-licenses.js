@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
+const MAX_FINITE_SLOTS = 5;
 const PREFIX_MAP = {
   add_1: '1ADD',
   set_2: '2MAX',
@@ -27,7 +28,7 @@ function generateLicenseCode(type) {
 }
 
 // Vercel Serverless Function: GET/POST /api/admin-licenses
-// お嬢専用のシリアルコード一括発行＆一覧確認API（X-Admin-Secret で保護）
+// お嬢専用のシリアルコード一括発行＆BOOTH枠解放申請の1クリック承認API（X-Admin-Secret で保護）
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -44,7 +45,7 @@ module.exports = async (req, res) => {
   }
   if (!adminSecret) {
     return res.status(503).json({
-      error: 'Vercelの環境変数「ADMIN_LICENSE_SECRET」が未設定です。Vercel管理画面で任意の管理者パスワードを設定してから再デプロイしてください。'
+      error: 'Vercelの環境変数「ADMIN_LICENSE_SECRET」が未設定です。'
     });
   }
 
@@ -59,6 +60,17 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
+      if (req.query && req.query.mode === 'requests') {
+        const { data, error } = await supabase
+          .from('license_requests')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200);
+
+        if (error) throw error;
+        return res.status(200).json({ success: true, requests: data || [] });
+      }
+
       const { data, error } = await supabase
         .from('license_keys')
         .select('code, license_type, is_used, used_by_org_id, used_at, memo, created_at')
@@ -71,6 +83,104 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      // --- BOOTH申請の承認 / 却下 ---
+      if (body.action === 'approve' || body.action === 'reject') {
+        const requestId = String(body.request_id || '').trim();
+        const adminNote = String(body.admin_note || '').trim().slice(0, 120);
+        if (!requestId) {
+          return res.status(400).json({ error: 'request_id が必要です。' });
+        }
+
+        const { data: reqRow, error: selErr } = await supabase
+          .from('license_requests')
+          .select('*')
+          .eq('id', requestId)
+          .single();
+
+        if (selErr || !reqRow) {
+          return res.status(404).json({ error: '対象の申請が見つかりません。' });
+        }
+        if (reqRow.status !== 'pending') {
+          return res.status(400).json({ error: 'この申請はすでに処理済みです。' });
+        }
+
+        if (body.action === 'reject') {
+          const { error: rejErr } = await supabase
+            .from('license_requests')
+            .update({
+              status: 'rejected',
+              admin_note: adminNote || '注文番号を確認できませんでした',
+              processed_at: new Date().toISOString()
+            })
+            .eq('id', requestId)
+            .eq('status', 'pending');
+
+          if (rejErr) throw rejErr;
+          return res.status(200).json({ success: true, message: '申請を却下しました。' });
+        }
+
+        const { data: org, error: orgErr } = await supabase
+          .from('organizations')
+          .select('id, max_books')
+          .eq('id', reqRow.org_id)
+          .single();
+
+        if (orgErr || !org) {
+          return res.status(404).json({ error: '申請元の店舗が見つかりません。' });
+        }
+
+        const currentMax = typeof org.max_books === 'number' ? org.max_books : 1;
+        let nextMax = currentMax;
+        const ltype = reqRow.license_type;
+
+        if (ltype === 'unlimited') {
+          nextMax = -1;
+        } else if (ltype === 'add_1') {
+          nextMax = currentMax === -1 ? -1 : Math.min(MAX_FINITE_SLOTS, currentMax + 1);
+        } else if (/^set_[2-5]$/.test(ltype)) {
+          const target = parseInt(ltype.split('_')[1], 10);
+          nextMax = currentMax === -1 ? -1 : Math.max(currentMax, target);
+        }
+
+        const { data: claimed, error: claimErr } = await supabase
+          .from('license_requests')
+          .update({
+            status: 'approved',
+            admin_note: adminNote,
+            processed_at: new Date().toISOString()
+          })
+          .eq('id', requestId)
+          .eq('status', 'pending')
+          .select()
+          .maybeSingle();
+
+        if (claimErr) throw claimErr;
+        if (!claimed) {
+          return res.status(409).json({ error: 'すでに処理済みです。' });
+        }
+
+        const { error: updErr } = await supabase
+          .from('organizations')
+          .update({ max_books: nextMax })
+          .eq('id', reqRow.org_id);
+
+        if (updErr) {
+          await supabase
+            .from('license_requests')
+            .update({ status: 'pending', processed_at: null })
+            .eq('id', requestId);
+          throw updErr;
+        }
+
+        const msg = nextMax === -1
+          ? `承認完了！「${reqRow.org_name}」を無制限パスへ解放しました。`
+          : `承認完了！「${reqRow.org_name}」のイベント上限を ${nextMax} 枠へ解放しました。`;
+
+        return res.status(200).json({ success: true, max_books: nextMax, message: msg });
+      }
+
+      // --- シリアルコード一括発行 ---
       const licenseType = String(body.license_type || '').trim();
       const count = Math.min(100, Math.max(1, parseInt(body.count, 10) || 1));
       const memo = String(body.memo || '').trim().slice(0, 120);

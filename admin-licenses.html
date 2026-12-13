@@ -374,7 +374,7 @@
 
     async function fetchRequests() {
       try {
-        const res = await fetch('/api/admin-requests', {
+        const res = await fetch('/api/admin-licenses?mode=requests', {
           headers: { 'X-Admin-Secret': adminSecret }
         });
         const data = await res.json();
@@ -394,7 +394,7 @@
 
       showErr('');
       try {
-        const res = await fetch('/api/admin-requests', {
+        const res = await fetch('/api/admin-licenses', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

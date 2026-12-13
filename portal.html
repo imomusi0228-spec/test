@@ -832,7 +832,7 @@
       if (!box || !supabaseClient) return;
       try {
         const { data: { session } } = await supabaseClient.auth.getSession();
-        const res = await fetch('/api/request-license', {
+        const res = await fetch('/api/redeem-license', {
           headers: { 'Authorization': 'Bearer ' + (session ? session.access_token : '') }
         });
         const data = await res.json();
@@ -874,7 +874,7 @@
       btn.textContent = '送信中...';
       try {
         const { data: { session } } = await supabaseClient.auth.getSession();
-        const res = await fetch('/api/request-license', {
+        const res = await fetch('/api/redeem-license', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

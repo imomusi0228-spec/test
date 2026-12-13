@@ -1,6 +1,7 @@
 const { createClient } = require('@supabase/supabase-js');
 
 const MAX_FINITE_SLOTS = 5;
+const VALID_TYPES = ['add_1', 'set_2', 'set_3', 'set_4', 'set_5', 'unlimited'];
 
 const TYPE_LABELS = {
   add_1: '＋1枠追加',
@@ -11,15 +12,16 @@ const TYPE_LABELS = {
   unlimited: '無制限パス'
 };
 
-// Vercel Serverless Function: POST /api/redeem-license
-// シリアルコードを検証・消費して組織の max_books を拡張します
+// Vercel Serverless Function: GET / POST /api/redeem-license
+// - GET  : 自店舗のBOOTH枠解放申請一覧を取得
+// - POST (booth_order_id あり) : BOOTH注文番号による枠解放申請を登録
+// - POST (code あり)           : シリアルコードを検証・消費して枠を即時拡張
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -33,17 +35,11 @@ module.exports = async (req, res) => {
     return res.status(401).json({ error: '認証トークンが見つかりません。再ログインしてください。' });
   }
 
-  const rawCode = (req.body && req.body.code ? String(req.body.code) : '').trim().toUpperCase();
-  if (!rawCode) {
-    return res.status(400).json({ error: 'ライセンスコードを入力してください。' });
-  }
-
   const supabase = createClient(supabaseUrl, supabaseServiceKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
   try {
-    // 1. ユーザー＆マスター権限の検証
     const { data: userData, error: userErr } = await supabase.auth.getUser(token);
     if (userErr || !userData || !userData.user) {
       return res.status(401).json({ error: 'セッションが無効です。再ログインしてください。' });
@@ -51,7 +47,7 @@ module.exports = async (req, res) => {
 
     const { data: profile, error: profErr } = await supabase
       .from('member_profiles')
-      .select('org_id, role')
+      .select('org_id, role, display_name')
       .eq('id', userData.user.id)
       .single();
 
@@ -59,43 +55,112 @@ module.exports = async (req, res) => {
       return res.status(403).json({ error: 'ユーザープロフィールが見つかりません。' });
     }
     if (profile.role !== 'master') {
-      return res.status(403).json({ error: 'ライセンスコードを適用できるのはマスター（オーナー）のみです。' });
+      return res.status(403).json({ error: '枠の拡張・申請ができるのはマスター（オーナー）のみです。' });
     }
 
-    // 2. 現在の組織の max_books を確認
+    // --- GET: 自店舗のBOOTH申請履歴を取得 ---
+    if (req.method === 'GET') {
+      const { data: reqs, error } = await supabase
+        .from('license_requests')
+        .select('id, booth_order_id, license_type, status, admin_note, created_at, processed_at')
+        .eq('org_id', profile.org_id)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      if (error) throw error;
+      return res.status(200).json({ success: true, requests: reqs || [] });
+    }
+
+    if (req.method !== 'POST') {
+      return res.status(405).json({ error: 'Method Not Allowed' });
+    }
+
+    const body = req.body || {};
+
+    // 現在の組織情報
     const { data: org, error: orgErr } = await supabase
       .from('organizations')
-      .select('*')
+      .select('id, name, max_books')
       .eq('id', profile.org_id)
       .single();
 
     if (orgErr || !org) {
       return res.status(404).json({ error: '店舗情報が見つかりません。' });
     }
-    if (typeof org.max_books !== 'number') {
-      return res.status(500).json({
-        error: 'データベースのライセンス設定（max_books）が未適用です。管理者へお問い合わせください。'
+    const currentMax = typeof org.max_books === 'number' ? org.max_books : 1;
+
+    // --- POST (1): BOOTH注文番号による枠解放申請 ---
+    if (body.booth_order_id !== undefined) {
+      const orderId = String(body.booth_order_id || '').trim().replace(/^#/, '');
+      const licenseType = String(body.license_type || '').trim();
+
+      if (!orderId || orderId.length < 4 || orderId.length > 40) {
+        return res.status(400).json({ error: 'BOOTHの注文番号を正しく入力してください（例: 12345678）。' });
+      }
+      if (!VALID_TYPES.includes(licenseType)) {
+        return res.status(400).json({ error: '購入プランを選択してください。' });
+      }
+      if (currentMax === -1) {
+        return res.status(400).json({ error: 'すでに「無制限パス」が適用済みのため、追加申請は不要です。' });
+      }
+      if (/^set_[2-5]$/.test(licenseType)) {
+        const target = parseInt(licenseType.split('_')[1], 10);
+        if (currentMax >= target) {
+          return res.status(400).json({ error: `現在の上限（${currentMax}枠）がすでに${target}枠以上です。` });
+        }
+      }
+
+      const { data: dup } = await supabase
+        .from('license_requests')
+        .select('id, status')
+        .eq('booth_order_id', orderId)
+        .neq('status', 'rejected')
+        .maybeSingle();
+
+      if (dup) {
+        return res.status(409).json({
+          error: dup.status === 'approved'
+            ? 'このBOOTH注文番号はすでに承認・枠解放済みです。'
+            : 'このBOOTH注文番号はすでに申請済みです。オーナーの承認をお待ちください。'
+        });
+      }
+
+      const { data: created, error: insErr } = await supabase
+        .from('license_requests')
+        .insert({
+          org_id: org.id,
+          org_name: org.name || '',
+          requester_user_id: userData.user.id,
+          requester_name: profile.display_name || '',
+          booth_order_id: orderId,
+          license_type: licenseType,
+          status: 'pending'
+        })
+        .select('id, booth_order_id, license_type, status, created_at')
+        .single();
+
+      if (insErr) throw insErr;
+
+      return res.status(200).json({
+        success: true,
+        request: created,
+        message: '申請を受け付けました！確認後、自動的にイベント枠が解放されます。'
       });
     }
 
-    const currentMax = org.max_books;
+    // --- POST (2): シリアルコード直接適用 ---
+    const rawCode = String(body.code || '').trim().toUpperCase();
+    if (!rawCode) {
+      return res.status(400).json({ error: 'ライセンスコードを入力してください。' });
+    }
 
-    // 3. コードの検索
     const { data: keyRow, error: keyErr } = await supabase
       .from('license_keys')
       .select('*')
       .eq('code', rawCode)
       .maybeSingle();
 
-    if (keyErr) {
-      if (keyErr.message && keyErr.message.includes('license_keys')) {
-        return res.status(500).json({
-          error: 'ライセンス管理テーブルが未作成です。SupabaseでマイグレーションSQLを実行してください。'
-        });
-      }
-      throw keyErr;
-    }
-
+    if (keyErr) throw keyErr;
     if (!keyRow) {
       return res.status(404).json({ error: '無効なライセンスコードです。入力内容をご確認ください。' });
     }
@@ -103,7 +168,6 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: 'このライセンスコードはすでに使用済みです。' });
     }
 
-    // 4. 新しい上限値を計算（無駄遣いになる場合はコードを消費せずに拒否）
     let nextMax = currentMax;
     const ltype = keyRow.license_type;
 
@@ -137,7 +201,6 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: '未対応のライセンス種別です。' });
     }
 
-    // 5. 排他的にコードを使用済みへ更新（二重使用防止）
     const { data: claimed, error: claimErr } = await supabase
       .from('license_keys')
       .update({
@@ -155,14 +218,12 @@ module.exports = async (req, res) => {
       return res.status(409).json({ error: 'このライセンスコードはすでに使用済みです。' });
     }
 
-    // 6. 組織の上限を更新
     const { error: updErr } = await supabase
       .from('organizations')
       .update({ max_books: nextMax })
       .eq('id', profile.org_id);
 
     if (updErr) {
-      // 万一更新に失敗したらコードを未使用へロールバック
       await supabase
         .from('license_keys')
         .update({ is_used: false, used_by_org_id: null, used_at: null })
@@ -183,6 +244,6 @@ module.exports = async (req, res) => {
     });
   } catch (err) {
     console.error('[redeem-license error]:', err);
-    return res.status(500).json({ error: 'ライセンスの適用に失敗しました: ' + err.message });
+    return res.status(500).json({ error: '処理に失敗しました: ' + err.message });
   }
 };
