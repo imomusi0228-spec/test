@@ -57,7 +57,9 @@ module.exports = async (req, res) => {
         gComment = g.characteristics.replace(/[|\n\r;]/g, ' ');
       }
       const gVisits = g.visit_count || 1;
-      return `${gName}|${gDate}|${gComment}|${gVisits}`;
+      const gTags = Array.isArray(g.tags) ? g.tags : [];
+      const isAlert = gTags.some(t => /要注意|NG|出禁|警告|注意/i.test(String(t))) ? '1' : '0';
+      return `${gName}|${gDate}|${gComment}|${gVisits}|${isAlert}`;
     }).join(';') + ';';
 
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
