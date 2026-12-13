@@ -454,9 +454,13 @@ function renderGuestList() {
     
     // キャストの場合、お名前の前に 🌟 マークを表示
     const displayName = guest.isCast ? `🌟 ${guest.name}` : guest.name;
+    const profileMeta = (guest.notes || []).find(n => n && n.id === '__guest_profile__');
+    const avatarInner = (profileMeta && profileMeta.avatar)
+      ? `<img src="${profileMeta.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+      : escapeHTML(initial);
 
     card.innerHTML = `
-      <div class="guest-card-avatar">${escapeHTML(initial)}</div>
+      <div class="guest-card-avatar" style="overflow:hidden;">${avatarInner}</div>
       <div class="guest-card-info">
         <div class="guest-card-name-row">
           <span class="guest-card-name">${escapeHTML(displayName)}</span>
@@ -498,7 +502,26 @@ function selectGuest(id) {
   document.getElementById('detail-vrc-name').textContent = guest.vrcName ? `@${guest.vrcName}` : '@未登録';
   
   const initial = guest.name ? guest.name.charAt(0).toUpperCase() : 'G';
-  document.getElementById('detail-avatar').textContent = initial;
+  const detailAvatarEl = document.getElementById('detail-avatar');
+  const profileMeta = (guest.notes || []).find(n => n && n.id === '__guest_profile__');
+  if (profileMeta && profileMeta.avatar) {
+    detailAvatarEl.style.overflow = 'hidden';
+    detailAvatarEl.innerHTML = `<img src="${profileMeta.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+  } else {
+    detailAvatarEl.textContent = initial;
+  }
+
+  // ゲストからの自己紹介（覚えておいてほしいこと）
+  const guestBioBox = document.getElementById('detail-guest-bio-box');
+  const guestBioText = document.getElementById('detail-guest-bio');
+  if (guestBioBox && guestBioText) {
+    if (profileMeta && profileMeta.bio) {
+      guestBioText.textContent = profileMeta.bio;
+      guestBioBox.style.display = 'block';
+    } else {
+      guestBioBox.style.display = 'none';
+    }
+  }
   
   // キャストステータストグル表示
   const castStatusRow = document.getElementById('detail-cast-status-row');
@@ -577,14 +600,15 @@ function selectGuest(id) {
 function renderTimeline(notes) {
   const timeline = document.getElementById('notes-timeline');
   timeline.innerHTML = '';
-  
-  if (!notes || notes.length === 0) {
+
+  const visibleNotes = (notes || []).filter(n => n && n.id !== '__guest_profile__');
+  if (visibleNotes.length === 0) {
     timeline.innerHTML = '<p style="font-size: 12px; color: var(--text-muted); padding: 10px 0;">まだ会話履歴はありません。</p>';
     return;
   }
-  
+
   // 日付の降順（新しい順）で並び替え
-  const sortedNotes = [...notes].sort((a, b) => b.date.localeCompare(a.date));
+  const sortedNotes = [...visibleNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   
   sortedNotes.forEach(note => {
     const item = document.createElement('div');

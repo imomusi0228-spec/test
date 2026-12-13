@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VRC Cast Companion - ゲストプロフィール登録</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .guest-wrapper {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 28px 16px;
+      position: relative;
+      z-index: 2;
+    }
+    .guest-card-panel {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--panel-highlight);
+      border-radius: 24px;
+      padding: 34px 30px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .guest-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .guest-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--color-cyan);
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 10px;
+    }
+    .guest-title {
+      font-family: var(--font-eng), var(--font-main);
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .guest-sub {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    .avatar-upload-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0 22px;
+    }
+    .avatar-preview {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 2px solid var(--color-cyan);
+      box-shadow: var(--glow-cyan);
+      background: rgba(15, 18, 30, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--color-cyan);
+      cursor: pointer;
+    }
+    .avatar-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .avatar-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .form-input, .form-textarea {
+      width: 100%;
+      background: rgba(10, 10, 18, 0.55);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      color: var(--text-primary);
+      font-size: 0.92rem;
+      font-family: inherit;
+      transition: var(--transition-smooth);
+    }
+    .form-textarea {
+      min-height: 105px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .form-input:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--color-cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.15);
+    }
+    .row-inline {
+      display: flex;
+      gap: 8px;
+    }
+    .row-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 520px) {
+      .row-split { grid-template-columns: 1fr; }
+    }
+    .visit-pill {
+      display: none;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--color-cyan);
+      background: rgba(0, 240, 255, 0.08);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 16px;
+    }
+    .status-banner {
+      display: none;
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+    .status-banner.ok {
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--color-cyan);
+    }
+    .status-banner.err {
+      background: rgba(255, 0, 122, 0.12);
+      border: 1px solid rgba(255, 0, 122, 0.35);
+      color: var(--color-pink);
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--color-cyan) 0%, var(--color-purple) 100%);
+      box-shadow: var(--glow-cyan);
+      transition: var(--transition-smooth);
+      margin-top: 6px;
+    }
+    .submit-btn:hover { transform: translateY(-1px); }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="ambient-glow bg-glow-1"></div>
+  <div class="ambient-glow bg-glow-2"></div>
+
+  <div class="guest-wrapper">
+    <div class="guest-card-panel">
+      <div class="guest-header">
+        <span class="guest-badge">GUEST PROFILE CARD</span>
+        <h1 class="guest-title" id="book-name-title">ゲストプロフィール登録</h1>
+        <p class="guest-sub">キャストに覚えておいてほしいことや、お好きなアイコン画像を自由に登録・更新できます（ログイン不要）。</p>
+      </div>
+
+      <div id="visit-pill" class="visit-pill"></div>
+
+      <form id="guest-profile-form" onsubmit="handleSaveProfile(event)">
+        <div class="form-group">
+          <label class="form-label" for="vrc-name">VRChat 表示名（必須）</label>
+          <div class="row-inline">
+            <input type="text" id="vrc-name" class="form-input" placeholder="例: Alice_VRC" required>
+            <button type="button" class="btn btn-secondary" style="white-space: nowrap; padding: 0 14px;" onclick="loadExistingProfile()">読み込み</button>
+          </div>
+        </div>
+
+        <div class="avatar-upload-box">
+          <div class="avatar-preview" id="avatar-preview" onclick="document.getElementById('avatar-file').click()" title="クリックして画像を選択">
+            <span id="avatar-fallback-text">?</span>
+          </div>
+          <input type="file" id="avatar-file" accept="image/*" style="display: none;" onchange="handleAvatarFile(event)">
+          <div class="avatar-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('avatar-file').click()">アイコン画像を選ぶ</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearAvatar()">クリア</button>
+          </div>
+        </div>
+
+        <div class="row-split">
+          <div class="form-group">
+            <label class="form-label" for="display-name">呼んでほしい名前</label>
+            <input type="text" id="display-name" class="form-input" placeholder="例: ありす">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pronunciation">ふりがな</label>
+            <input type="text" id="pronunciation" class="form-input" placeholder="例: ありす">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="guest-bio">キャストに覚えておいてほしいこと（自己紹介・好み・話題など）</label>
+          <textarea id="guest-bio" class="form-textarea" maxlength="600" placeholder="例: コーヒーが好きです！普段はVRChatで写真撮影をよくしています。気軽に呼び捨てでOKです！"></textarea>
+        </div>
+
+        <div class="row-split">
+          <div class="form-group">
+            <label class="form-label" for="x-id">X (Twitter) ID（任意）</label>
+            <input type="text" id="x-id" class="form-input" placeholder="例: @alice_vrc">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="discord-id">Discord ID（任意）</label>
+            <input type="text" id="discord-id" class="form-input" placeholder="例: alice_vrc">
+          </div>
+        </div>
+
+        <button type="submit" id="save-btn" class="submit-btn">プロフィールを保存する</button>
+        <div id="status-banner" class="status-banner"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const bookId = (params.get('book_id') || '').trim();
+    let currentAvatarData = '';
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!bookId) {
+        showBanner('URLに手帳ID（book_id）が含まれていません。店舗から共有されたURLを開き直してください。', true);
+        document.getElementById('save-btn').disabled = true;
+        return;
+      }
+      try {
+        const res = await fetch(`/api/guest-profile?book_id=${encodeURIComponent(bookId)}`);
+        const data = await res.json();
+        if (res.ok && data.book_name) {
+          document.getElementById('book-name-title').textContent = `${data.book_name} - ゲストカード`;
+        } else {
+          showBanner(data.error || '手帳情報の読み込みに失敗しました。', true);
+        }
+      } catch (e) {
+        showBanner('サーバーへ接続できませんでした。', true);
+      }
+    });
+
+    async function loadExistingProfile() {
+      const vrcName = document.getElementById('vrc-name').value.trim();
+      if (!vrcName) {
+        showBanner('先に VRChat 表示名を入力してください。', true);
+        return;
+      }
+      showBanner('登録情報を検索中...', false);
+      try {
+        const res = await fetch(`/api/guest-profile?book_id=${encodeURIComponent(bookId)}&name=${encodeURIComponent(vrcName)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '取得エラー');
+
+        if (data.found && data.profile) {
+          const p = data.profile;
+          document.getElementById('display-name').value = p.display_name || '';
+          document.getElementById('pronunciation').value = p.pronunciation || '';
+          document.getElementById('guest-bio').value = p.guest_bio || '';
+          document.getElementById('x-id').value = p.x_id || '';
+          document.getElementById('discord-id').value = p.discord_id || '';
+          currentAvatarData = p.avatar_data || '';
+          renderAvatarPreview(currentAvatarData, p.display_name || vrcName);
+
+          const pill = document.getElementById('visit-pill');
+          pill.textContent = `これまでのご来店回数: ${p.visit_count || 1} 回`;
+          pill.style.display = 'block';
+          showBanner('登録済みのプロフィールを読み込みました！', false);
+        } else {
+          document.getElementById('visit-pill').style.display = 'none';
+          renderAvatarPreview('', vrcName);
+          showBanner('まだ登録がありません。このまま新規登録できます！', false);
+        }
+      } catch (err) {
+        showBanner('読み込み失敗: ' + err.message, true);
+      }
+    }
+
+    function handleAvatarFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          // 128x128 の正方形中央クロップ＋軽量JPEGへ自動変換
+          const size = 128;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          currentAvatarData = canvas.toDataURL('image/jpeg', 0.82);
+          renderAvatarPreview(currentAvatarData, document.getElementById('display-name').value || document.getElementById('vrc-name').value);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearAvatar() {
+      currentAvatarData = '';
+      document.getElementById('avatar-file').value = '';
+      renderAvatarPreview('', document.getElementById('display-name').value || document.getElementById('vrc-name').value);
+    }
+
+    function renderAvatarPreview(dataUrl, nameText) {
+      const box = document.getElementById('avatar-preview');
+      if (dataUrl) {
+        box.innerHTML = `<img src="${dataUrl}" alt="avatar">`;
+      } else {
+        const ch = (nameText || '?').trim().charAt(0).toUpperCase() || '?';
+        box.innerHTML = `<span id="avatar-fallback-text">${ch}</span>`;
+      }
+    }
+
+    async function handleSaveProfile(e) {
+      e.preventDefault();
+      const btn = document.getElementById('save-btn');
+      const vrcName = document.getElementById('vrc-name').value.trim();
+      const displayName = document.getElementById('display-name').value.trim() || vrcName;
+      if (!vrcName) return;
+
+      btn.disabled = true;
+      btn.textContent = '保存中...';
+
+      try {
+        const res = await fetch('/api/guest-profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            book_id: bookId,
+            vrc_name: vrcName,
+            display_name: displayName,
+            pronunciation: document.getElementById('pronunciation').value.trim(),
+            x_id: document.getElementById('x-id').value.trim(),
+            discord_id: document.getElementById('discord-id').value.trim(),
+            guest_bio: document.getElementById('guest-bio').value.trim(),
+            avatar_data: currentAvatarData
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '保存に失敗しました');
+
+        const pill = document.getElementById('visit-pill');
+        pill.textContent = `これまでのご来店回数: ${data.visit_count || 1} 回`;
+        pill.style.display = 'block';
+        showBanner('プロフィールを保存しました！キャストの画面にも自動で反映されます。', false);
+      } catch (err) {
+        showBanner('エラー: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'プロフィールを保存する';
+      }
+    }
+
+    function showBanner(msg, isError) {
+      const el = document.getElementById('status-banner');
+      el.textContent = msg;
+      el.className = 'status-banner ' + (isError ? 'err' : 'ok');
+      el.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

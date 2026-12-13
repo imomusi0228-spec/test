@@ -46,9 +46,13 @@ module.exports = async (req, res) => {
       const gName = g.name || 'Unknown';
       const gDate = g.last_visit ? g.last_visit.split('T')[0].replace(/-/g, '/') : today.replace(/-/g, '/');
       let gComment = 'なし';
-      if (g.notes && g.notes.length > 0) {
-        const sortedNotes = [...g.notes].sort((a, b) => b.date.localeCompare(a.date));
+      const normalNotes = (g.notes || []).filter(n => n && n.id !== '__guest_profile__' && n.content);
+      const profileNote = (g.notes || []).find(n => n && n.id === '__guest_profile__');
+      if (normalNotes.length > 0) {
+        const sortedNotes = [...normalNotes].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         gComment = sortedNotes[0].content.replace(/[|\n\r;]/g, ' ');
+      } else if (profileNote && profileNote.bio) {
+        gComment = ('[自己紹介] ' + profileNote.bio).replace(/[|\n\r;]/g, ' ');
       } else if (g.characteristics) {
         gComment = g.characteristics.replace(/[|\n\r;]/g, ' ');
       }

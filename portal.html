@@ -442,6 +442,30 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast"></div>
 
+  <!-- ゲスト用QRコードモーダル -->
+  <div id="qr-modal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 420px; text-align: center;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="qr-modal-title">ゲスト用プロフィールQRコード</h3>
+        <button class="close-btn" onclick="closeQrModal()">×</button>
+      </div>
+      <div class="modal-body" style="padding: 18px 0;">
+        <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5;">
+          このQRコードをワールドの壁や受付ポスターに貼ると、ゲストがスマホから自分のアイコンや自己紹介を登録できます。
+        </p>
+        <div style="display: inline-block; padding: 14px; background: #fff; border-radius: 16px; margin-bottom: 14px;">
+          <img id="qr-image" src="" alt="Guest QR Code" style="width: 240px; height: 240px; display: block;">
+        </div>
+        <div id="qr-url-preview" style="font-family: monospace; font-size: 0.72rem; color: var(--color-cyan); word-break: break-all; background: rgba(0,0,0,0.35); padding: 8px 10px; border-radius: 8px;"></div>
+      </div>
+      <div class="modal-footer" style="justify-content: center; gap: 10px;">
+        <button class="btn btn-secondary btn-sm" onclick="copyCurrentQrUrl()">URLコピー</button>
+        <button class="btn btn-primary btn-sm" onclick="downloadQrPng()">PNG画像を保存</button>
+        <button class="btn btn-outline btn-sm" onclick="closeQrModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 新規手帳作成モーダル -->
   <div id="create-book-modal" class="modal" style="display: none;">
     <div class="modal-content" style="max-width: 400px;">
@@ -600,9 +624,11 @@
 
           card.innerHTML = `
             <div class="book-card-name">${escapeHTML(book.name)}</div>
-            <div class="book-card-footer" onclick="event.stopPropagation();">
-              <div class="book-card-date" style="margin-top: 0;">作成日: ${date}</div>
-              <button type="button" class="btn-copy-book-id" onclick="copyBookId('${book.id}')">Book ID コピー</button>
+            <div class="book-card-footer" onclick="event.stopPropagation();" style="flex-wrap: wrap;">
+              <div class="book-card-date" style="margin-top: 0; width: 100%; margin-bottom: 6px;">作成日: ${date}</div>
+              <button type="button" class="btn-copy-book-id" onclick="copyBookId('${book.id}')">Book ID</button>
+              <button type="button" class="btn-copy-book-id" style="border-color: rgba(189,0,255,0.45); color: #e2a8ff; background: rgba(189,0,255,0.14);" onclick="copyGuestUrl('${book.id}')">ゲストURL</button>
+              <button type="button" class="btn-copy-book-id" style="border-color: rgba(0,255,170,0.4); color: #7fffd4; background: rgba(0,255,170,0.12);" data-book-id="${book.id}" data-book-name="${escapeHTML(book.name)}" onclick="openQrModal(this.dataset.bookId, this.dataset.bookName)">QR表示</button>
             </div>
             ${actionsHTML}
           `;
@@ -660,6 +686,63 @@
       }).catch(() => {
         prompt('Book ID をコピーしてください:', bookId);
       });
+    }
+
+    // ゲスト専用プロフィールURLを生成・コピー
+    function getGuestPageUrl(bookId) {
+      return `${window.location.origin}/guest.html?book_id=${encodeURIComponent(bookId)}`;
+    }
+
+    function copyGuestUrl(bookId) {
+      const url = getGuestPageUrl(bookId);
+      navigator.clipboard.writeText(url).then(() => {
+        showToast('ゲスト用プロフィールURLをコピーしました！');
+      }).catch(() => {
+        prompt('ゲスト用URLをコピーしてください:', url);
+      });
+    }
+
+    let currentQrUrl = '';
+    let currentQrBookName = '';
+
+    function openQrModal(bookId, bookName) {
+      currentQrUrl = getGuestPageUrl(bookId);
+      currentQrBookName = bookName || 'guest';
+      const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(currentQrUrl)}`;
+      document.getElementById('qr-modal-title').textContent = `${bookName} - ゲスト用QRコード`;
+      document.getElementById('qr-image').src = qrApi;
+      document.getElementById('qr-url-preview').textContent = currentQrUrl;
+      document.getElementById('qr-modal').style.display = 'flex';
+    }
+
+    function closeQrModal() {
+      document.getElementById('qr-modal').style.display = 'none';
+    }
+
+    function copyCurrentQrUrl() {
+      if (!currentQrUrl) return;
+      navigator.clipboard.writeText(currentQrUrl).then(() => {
+        showToast('ゲスト用URLをコピーしました！');
+      });
+    }
+
+    async function downloadQrPng() {
+      const imgUrl = document.getElementById('qr-image').src;
+      if (!imgUrl) return;
+      try {
+        const res = await fetch(imgUrl);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `vrc_guest_qr_${currentQrBookName}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        window.open(imgUrl, '_blank');
+      }
     }
 
     // 手帳の削除
