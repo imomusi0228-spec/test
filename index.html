@@ -32,9 +32,13 @@
                 </div>
                 <p class="subtitle" id="book-title-display">顧客名簿へようこそ</p>
               </div>
-              <button onclick="window.location.href='portal.html'" class="btn btn-outline btn-sm" style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.8rem; border-radius: 8px;">
-                🚪 ポータル
-              </button>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <button type="button" onclick="copyCurrentBookId()" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.75rem; border-radius: 8px;">Book ID コピー</button>
+                <button type="button" onclick="copyCurrentGuestUrl()" class="btn btn-outline btn-sm" style="padding: 6px 10px; font-size: 0.75rem; border-radius: 8px; border-color: rgba(189,0,255,0.45); color: #e2a8ff;">ゲストURL</button>
+                <button onclick="window.location.href='portal.html'" class="btn btn-outline btn-sm" style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 0.75rem; border-radius: 8px;">
+                  ポータル
+                </button>
+              </div>
             </header>
 
             <!-- 検索 & アクションバー -->

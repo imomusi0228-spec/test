@@ -306,6 +306,32 @@ async function saveGuest(guest) {
 }
 
 
+// === ヘッダー用 Book ID / ゲストURL ワンクリックコピー ===
+window.copyCurrentBookId = function() {
+  if (!currentBookId) {
+    showToast('手帳IDが読み込まれていません。');
+    return;
+  }
+  navigator.clipboard.writeText(currentBookId).then(() => {
+    showToast('Book ID（手帳ID）をコピーしました！');
+  }).catch(() => {
+    prompt('Book ID をコピーしてください:', currentBookId);
+  });
+};
+
+window.copyCurrentGuestUrl = function() {
+  if (!currentBookId) {
+    showToast('手帳IDが読み込まれていません。');
+    return;
+  }
+  const url = `${window.location.origin}/guest.html?book_id=${encodeURIComponent(currentBookId)}`;
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('ゲスト用プロフィールURLをコピーしました！');
+  }).catch(() => {
+    prompt('ゲスト用URLをコピーしてください:', url);
+  });
+};
+
 // === インデックスタブの生成と判定 ===
 function setupIndexTabs() {
   const container = document.getElementById('book-tabs');
