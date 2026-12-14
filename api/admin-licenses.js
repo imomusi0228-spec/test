@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
+const nodemailer = require('nodemailer');
 
 const MAX_FINITE_SLOTS = 5;
 const PREFIX_MAP = {
@@ -83,6 +84,36 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST') {
       const body = req.body || {};
+
+      // --- テストメール送信 ---
+      if (body.action === 'test_email') {
+        const gmailUser = (process.env.GMAIL_USER || '').trim();
+        const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+        const notifyTo = (process.env.ADMIN_NOTIFY_TO || gmailUser).trim();
+
+        if (!gmailUser || !gmailPass) {
+          return res.status(400).json({
+            error: 'Vercelの環境変数「GMAIL_USER」と「GMAIL_APP_PASSWORD」が未設定です。設定後に再デプロイしてからお試しください。'
+          });
+        }
+
+        const transporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth: { user: gmailUser, pass: gmailPass }
+        });
+
+        await transporter.sendMail({
+          from: `"VRC Cast Companion" <${gmailUser}>`,
+          to: notifyTo,
+          subject: '【VRC Cast Companion】承認待ちメール通知のテスト送信',
+          text: 'このメールが届いていれば、BOOTH枠解放の承認待ち通知メールは正常に設定されています！\n\n管理画面: https://vrc-cast-companion.vercel.app/admin-licenses.html'
+        });
+
+        return res.status(200).json({
+          success: true,
+          message: `テストメールを ${notifyTo} 宛てに送信しました！受信トレイをご確認ください。`
+        });
+      }
 
       // --- BOOTH申請の承認 / 却下 ---
       if (body.action === 'approve' || body.action === 'reject') {

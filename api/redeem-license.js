@@ -1,4 +1,5 @@
 const { createClient } = require('@supabase/supabase-js');
+const nodemailer = require('nodemailer');
 
 const MAX_FINITE_SLOTS = 5;
 const VALID_TYPES = ['add_1', 'set_2', 'set_3', 'set_4', 'set_5', 'unlimited'];
@@ -11,6 +12,47 @@ const TYPE_LABELS = {
   set_5: '5枠拡張',
   unlimited: '無制限パス'
 };
+
+async function sendAdminEmailNotification({ orderId, licenseType, orgName, requesterName }) {
+  const gmailUser = (process.env.GMAIL_USER || '').trim();
+  const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  const notifyTo = (process.env.ADMIN_NOTIFY_TO || gmailUser).trim();
+
+  if (!gmailUser || !gmailPass || !notifyTo) {
+    return;
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: gmailUser,
+      pass: gmailPass
+    }
+  });
+
+  const planLabel = TYPE_LABELS[licenseType] || licenseType;
+  const nowStr = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
+
+  await transporter.sendMail({
+    from: `"VRC Cast Companion" <${gmailUser}>`,
+    to: notifyTo,
+    subject: `【VRC Cast Companion】BOOTH枠解放の承認待ち申請 (#${orderId} / ${planLabel})`,
+    text: [
+      'BOOTHのイベント枠拡張について、新しい承認待ち申請が届きました。',
+      '',
+      `■ BOOTH注文番号 : #${orderId}`,
+      `■ 希望プラン     : ${planLabel}`,
+      `■ 店舗名         : ${orgName || '(未設定)'}`,
+      `■ 申請者         : ${requesterName || '(未設定)'}`,
+      `■ 申請日時       : ${nowStr}`,
+      '',
+      '▼ 1クリック承認画面はこちら',
+      'https://vrc-cast-companion.vercel.app/admin-licenses.html',
+      '',
+      'BOOTHの注文一覧で注文番号を確認のうえ、「承認して解放」を押してください。'
+    ].join('\n')
+  });
+}
 
 // Vercel Serverless Function: GET / POST /api/redeem-license
 // - GET  : 自店舗のBOOTH枠解放申請一覧を取得
@@ -140,6 +182,18 @@ module.exports = async (req, res) => {
         .single();
 
       if (insErr) throw insErr;
+
+      // 管理者へ承認待ちメール通知（万一メール送信に失敗しても申請自体は成功扱い）
+      try {
+        await sendAdminEmailNotification({
+          orderId,
+          licenseType,
+          orgName: org.name || '',
+          requesterName: profile.display_name || ''
+        });
+      } catch (mailErr) {
+        console.error('[redeem-license] Admin email notification failed:', mailErr);
+      }
 
       return res.status(200).json({
         success: true,

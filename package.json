@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "VRChat Cast Companion",
   "dependencies": {
-    "@supabase/supabase-js": "^2.39.8"
+    "@supabase/supabase-js": "^2.39.8",
+    "nodemailer": "^6.9.16"
   },
   "engines": {
     "node": ">=18.0.0"

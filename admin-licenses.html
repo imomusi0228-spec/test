@@ -142,7 +142,8 @@
             <h2 style="margin-bottom: 2px;">BOOTH 枠解放 申請一覧（1クリック承認）</h2>
             <div style="font-size: 0.78rem; color: var(--text-secondary);">BOOTHの注文一覧と照合し、「承認」を押すだけで購入者のイベント枠が自動解放されます。</div>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button id="btn-test-email" class="btn-outline" onclick="sendTestEmail()">通知メールをテスト</button>
             <select id="req-filter-status" onchange="renderRequestsTable()" style="padding: 6px 10px; font-size: 0.8rem;">
               <option value="pending">承認待ちのみ</option>
               <option value="all">すべて表示</option>
@@ -370,6 +371,34 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    }
+
+    async function sendTestEmail() {
+      showErr('');
+      const btn = document.getElementById('btn-test-email');
+      btn.disabled = true;
+      btn.textContent = '送信中...';
+      try {
+        const res = await fetch('/api/admin-licenses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Secret': adminSecret
+          },
+          body: JSON.stringify({ action: 'test_email' })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showErr(data.error || 'テストメール送信に失敗しました。');
+          return;
+        }
+        showToast(data.message || 'テストメールを送信しました！');
+      } catch (e) {
+        showErr('通信エラー: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '通知メールをテスト';
+      }
     }
 
     async function fetchRequests() {
