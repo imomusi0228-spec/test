@@ -891,11 +891,17 @@
           return;
         }
         document.getElementById('input-booth-order').value = '';
+        if (data.instant && typeof data.max_books === 'number') {
+          if (userOrg) userOrg.max_books = data.max_books;
+          updateBookSlotBadge();
+          showToast(data.message || 'イベント枠を即時解放しました！');
+        } else {
+          showToast('枠解放の申請を送信しました！');
+        }
         msgEl.textContent = data.message || '申請を受け付けました！';
         msgEl.style.background = 'rgba(0,240,255,0.12)';
         msgEl.style.color = 'var(--color-cyan)';
         msgEl.style.display = 'block';
-        showToast('枠解放の申請を送信しました！');
         await loadMyBoothRequests();
       } catch (err) {
         msgEl.textContent = '通信エラー: ' + err.message;

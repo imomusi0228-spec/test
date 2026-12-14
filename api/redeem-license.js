@@ -152,6 +152,92 @@ module.exports = async (req, res) => {
         }
       }
 
+      // 事前登録済み（お嬢手動登録 or GAS自動登録）の注文番号があれば待ち時間0秒で即時解放！
+      const preKeyCode = `BOOTH-${orderId}`;
+      const { data: preKey } = await supabase
+        .from('license_keys')
+        .select('*')
+        .eq('code', preKeyCode)
+        .maybeSingle();
+
+      if (preKey) {
+        if (preKey.is_used) {
+          return res.status(409).json({ error: 'このBOOTH注文番号はすでに使用・枠解放済みです。' });
+        }
+
+        const preType = preKey.license_type;
+        let nextMax = currentMax;
+        if (preType === 'unlimited') {
+          nextMax = -1;
+        } else if (preType === 'add_1') {
+          if (currentMax >= MAX_FINITE_SLOTS) {
+            return res.status(400).json({ error: `通常追加枠の上限（最大${MAX_FINITE_SLOTS}枠）に達しています。` });
+          }
+          nextMax = Math.min(MAX_FINITE_SLOTS, currentMax + 1);
+        } else if (/^set_[2-5]$/.test(preType)) {
+          const target = parseInt(preType.split('_')[1], 10);
+          if (currentMax >= target) {
+            return res.status(400).json({ error: `現在の上限（${currentMax}枠）がすでに${target}枠以上です。` });
+          }
+          nextMax = target;
+        }
+
+        const { data: claimed, error: claimErr } = await supabase
+          .from('license_keys')
+          .update({
+            is_used: true,
+            used_by_org_id: org.id,
+            used_at: new Date().toISOString()
+          })
+          .eq('code', preKeyCode)
+          .eq('is_used', false)
+          .select()
+          .maybeSingle();
+
+        if (claimErr) throw claimErr;
+        if (!claimed) {
+          return res.status(409).json({ error: 'このBOOTH注文番号はすでに使用済みです。' });
+        }
+
+        const { error: updErr } = await supabase
+          .from('organizations')
+          .update({ max_books: nextMax })
+          .eq('id', org.id);
+
+        if (updErr) {
+          await supabase
+            .from('license_keys')
+            .update({ is_used: false, used_by_org_id: null, used_at: null })
+            .eq('code', preKeyCode);
+          throw updErr;
+        }
+
+        // 履歴として approved レコードも記録（重複時は無視）
+        await supabase.from('license_requests').insert({
+          org_id: org.id,
+          org_name: org.name || '',
+          requester_user_id: userData.user.id,
+          requester_name: profile.display_name || '',
+          booth_order_id: orderId,
+          license_type: preType,
+          status: 'approved',
+          admin_note: '事前登録により即時自動解放',
+          processed_at: new Date().toISOString()
+        });
+
+        const label = TYPE_LABELS[preType] || preType;
+        const instantMsg = nextMax === -1
+          ? `ご注文を確認しました！「${label}」を即時解放し、イベントを無制限に作成できるようになりました！`
+          : `ご注文を確認しました！「${label}」を即時解放し、イベント上限が ${nextMax} 枠になりました！`;
+
+        return res.status(200).json({
+          success: true,
+          instant: true,
+          max_books: nextMax,
+          message: instantMsg
+        });
+      }
+
       const { data: dup } = await supabase
         .from('license_requests')
         .select('id, status')

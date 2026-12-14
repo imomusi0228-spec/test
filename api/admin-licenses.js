@@ -115,6 +115,96 @@ module.exports = async (req, res) => {
         });
       }
 
+      // --- BOOTH注文番号の事前登録（購入者が入力した瞬間に待ち時間0秒で即時解放） ---
+      if (body.action === 'preapprove_order') {
+        const orderId = String(body.booth_order_id || '').trim().replace(/^#/, '');
+        const licenseType = String(body.license_type || '').trim();
+        const memo = String(body.memo || 'BOOTH事前登録').trim().slice(0, 120);
+
+        if (!orderId || orderId.length < 4 || orderId.length > 40) {
+          return res.status(400).json({ error: 'BOOTH注文番号を正しく入力してください。' });
+        }
+        if (!PREFIX_MAP[licenseType]) {
+          return res.status(400).json({ error: '不正なライセンス種別です。' });
+        }
+
+        // すでに pending 申請が来ている場合は、そのまま即座に自動承認して枠解放！
+        const { data: pendingReq } = await supabase
+          .from('license_requests')
+          .select('*')
+          .eq('booth_order_id', orderId)
+          .eq('status', 'pending')
+          .maybeSingle();
+
+        if (pendingReq) {
+          const { data: org } = await supabase
+            .from('organizations')
+            .select('id, max_books')
+            .eq('id', pendingReq.org_id)
+            .single();
+
+          if (org) {
+            const currentMax = typeof org.max_books === 'number' ? org.max_books : 1;
+            let nextMax = currentMax;
+            if (licenseType === 'unlimited') nextMax = -1;
+            else if (licenseType === 'add_1') nextMax = currentMax === -1 ? -1 : Math.min(MAX_FINITE_SLOTS, currentMax + 1);
+            else if (/^set_[2-5]$/.test(licenseType)) {
+              const target = parseInt(licenseType.split('_')[1], 10);
+              nextMax = currentMax === -1 ? -1 : Math.max(currentMax, target);
+            }
+
+            await supabase
+              .from('license_requests')
+              .update({ status: 'approved', admin_note: memo, processed_at: new Date().toISOString() })
+              .eq('id', pendingReq.id);
+            await supabase
+              .from('organizations')
+              .update({ max_books: nextMax })
+              .eq('id', pendingReq.org_id);
+
+            return res.status(200).json({
+              success: true,
+              auto_approved: true,
+              max_books: nextMax,
+              message: `注文 #${orderId} は申請済みだったため、そのまま即時承認・枠解放しました！`
+            });
+          }
+        }
+
+        const preCode = `BOOTH-${orderId}`;
+        const { data: existingKey } = await supabase
+          .from('license_keys')
+          .select('code, is_used')
+          .eq('code', preCode)
+          .maybeSingle();
+
+        if (existingKey) {
+          return res.status(200).json({
+            success: true,
+            already_registered: true,
+            message: existingKey.is_used
+              ? `注文 #${orderId} はすでに使用・解放済みです。`
+              : `注文 #${orderId} はすでに事前登録済みです（購入者入力待ち）。`
+          });
+        }
+
+        const { error: insErr } = await supabase
+          .from('license_keys')
+          .insert({
+            code: preCode,
+            license_type: licenseType,
+            is_used: false,
+            memo
+          });
+
+        if (insErr) throw insErr;
+        return res.status(200).json({
+          success: true,
+          code: preCode,
+          message: `注文 #${orderId} を事前登録しました！購入者がポータルで入力すると待ち時間0秒で即時解放されます。`
+        });
+      }
+
       // --- BOOTH申請の承認 / 却下 ---
       if (body.action === 'approve' || body.action === 'reject') {
         const requestId = String(body.request_id || '').trim();

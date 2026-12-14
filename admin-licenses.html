@@ -135,6 +135,36 @@
 
     <!-- メイン管理UI -->
     <div id="main-area" style="display: none;">
+      <!-- BOOTH注文番号 事前登録（待ち時間0秒で即時解放） -->
+      <div class="card" style="border-color: rgba(189, 0, 255, 0.35);">
+        <h2 style="margin-bottom: 4px;">BOOTH注文番号を事前登録（待ち時間0秒で即時解放）</h2>
+        <div style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 12px;">
+          BOOTHで売れた注文番号を先に登録しておくと、購入者がポータルで番号を入力した瞬間に待ち時間0秒で枠が解放されます（すでに申請済みなら即承認されます）。
+        </div>
+        <div class="grid-form">
+          <div class="form-group">
+            <label for="pre-order-id">BOOTH 注文番号</label>
+            <input type="text" id="pre-order-id" placeholder="例: 12345678" style="font-family: monospace;">
+          </div>
+          <div class="form-group">
+            <label for="pre-type">購入プラン</label>
+            <select id="pre-type">
+              <option value="set_2">2枠プラン</option>
+              <option value="set_3">3枠プラン</option>
+              <option value="set_4">4枠プラン</option>
+              <option value="set_5">5枠プラン</option>
+              <option value="unlimited" selected>無制限パス</option>
+              <option value="add_1">＋1枠追加</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pre-memo">メモ（任意）</label>
+            <input type="text" id="pre-memo" placeholder="例: BOOTH注文メール確認済み">
+          </div>
+          <button id="btn-preapprove" class="btn btn-primary" style="height: 42px;" onclick="preapproveOrder()">事前登録する</button>
+        </div>
+      </div>
+
       <!-- BOOTH枠解放 申請一覧（1クリック承認） -->
       <div class="card" style="border-color: rgba(0, 240, 255, 0.35);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
@@ -371,6 +401,49 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    }
+
+    async function preapproveOrder() {
+      showErr('');
+      const orderId = document.getElementById('pre-order-id').value.trim();
+      const type = document.getElementById('pre-type').value;
+      const memo = document.getElementById('pre-memo').value.trim();
+      if (!orderId) {
+        showErr('BOOTH注文番号を入力してください。');
+        return;
+      }
+      const btn = document.getElementById('btn-preapprove');
+      btn.disabled = true;
+      btn.textContent = '登録中...';
+      try {
+        const res = await fetch('/api/admin-licenses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Secret': adminSecret
+          },
+          body: JSON.stringify({
+            action: 'preapprove_order',
+            booth_order_id: orderId,
+            license_type: type,
+            memo: memo || 'BOOTH事前登録'
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showErr(data.error || '事前登録に失敗しました。');
+          return;
+        }
+        document.getElementById('pre-order-id').value = '';
+        showToast(data.message || '事前登録しました！');
+        await fetchKeys();
+        await fetchRequests();
+      } catch (e) {
+        showErr('通信エラー: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '事前登録する';
+      }
     }
 
     async function sendTestEmail() {
