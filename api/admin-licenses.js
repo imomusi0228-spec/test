@@ -115,6 +115,78 @@ module.exports = async (req, res) => {
         });
       }
 
+      // --- 発行済みコードの即時修正（種別・メモ変更、使用済みなら該当組織の上限も自動再適用） ---
+      if (body.action === 'update_key') {
+        const code = String(body.code || '').trim().toUpperCase();
+        const licenseType = String(body.license_type || '').trim();
+        const memo = String(body.memo !== undefined ? body.memo : '').trim().slice(0, 120);
+
+        if (!code) return res.status(400).json({ error: 'code が必要です。' });
+        if (!PREFIX_MAP[licenseType]) return res.status(400).json({ error: '不正なライセンス種別です。' });
+
+        const { data: existing, error: selErr } = await supabase
+          .from('license_keys')
+          .select('*')
+          .eq('code', code)
+          .maybeSingle();
+
+        if (selErr) throw selErr;
+        if (!existing) return res.status(404).json({ error: '対象のコードが見つかりません。' });
+
+        const { error: updErr } = await supabase
+          .from('license_keys')
+          .update({ license_type: licenseType, memo })
+          .eq('code', code);
+
+        if (updErr) throw updErr;
+
+        // もし既に使用済みのコードだった場合、適用先組織の上限も新しい種別に合わせて即補正
+        let extraMsg = '';
+        if (existing.is_used && existing.used_by_org_id) {
+          let newMax = null;
+          if (licenseType === 'unlimited') newMax = -1;
+          else if (/^set_[2-5]$/.test(licenseType)) newMax = parseInt(licenseType.split('_')[1], 10);
+          if (newMax !== null) {
+            await supabase
+              .from('organizations')
+              .update({ max_books: newMax })
+              .eq('id', existing.used_by_org_id);
+            extraMsg = newMax === -1 ? '（適用済み店舗の上限も無制限へ即時補正しました）' : `（適用済み店舗の上限も ${newMax} 枠へ即時補正しました）`;
+          }
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: `コード ${code} を更新しました！${extraMsg}`
+        });
+      }
+
+      // --- 発行済みコードの削除（未使用コードの取り消し用） ---
+      if (body.action === 'delete_key') {
+        const code = String(body.code || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: 'code が必要です。' });
+
+        const { data: existing, error: selErr } = await supabase
+          .from('license_keys')
+          .select('code, is_used')
+          .eq('code', code)
+          .maybeSingle();
+
+        if (selErr) throw selErr;
+        if (!existing) return res.status(404).json({ error: '対象のコードが見つかりません。' });
+        if (existing.is_used) {
+          return res.status(400).json({ error: 'すでに使用済みのコードは履歴保護のため削除できません（種別変更は可能です）。' });
+        }
+
+        const { error: delErr } = await supabase
+          .from('license_keys')
+          .delete()
+          .eq('code', code);
+
+        if (delErr) throw delErr;
+        return res.status(200).json({ success: true, message: `未使用コード ${code} を削除しました。` });
+      }
+
       // --- BOOTH注文番号の事前登録（購入者が入力した瞬間に待ち時間0秒で即時解放） ---
       if (body.action === 'preapprove_order') {
         const orderId = String(body.booth_order_id || '').trim().replace(/^#/, '');

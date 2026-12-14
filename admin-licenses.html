@@ -261,11 +261,47 @@
                 <th>メモ</th>
                 <th>発行日時</th>
                 <th>使用日時</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody id="keys-tbody"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 発行済みコード即時修正モーダル -->
+  <div id="edit-key-modal" class="modal" style="display: none;">
+    <div class="modal-content" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 class="modal-title">発行済みコードの即時修正</h3>
+        <button class="close-btn" onclick="closeEditKeyModal()">×</button>
+      </div>
+      <div class="modal-body" style="padding-top: 12px;">
+        <div style="font-family: monospace; font-size: 0.95rem; font-weight: 700; color: var(--color-cyan); background: rgba(0,240,255,0.08); border: 1px solid rgba(0,240,255,0.28); border-radius: 10px; padding: 10px 12px;" id="edit-key-code-display"></div>
+        <div id="edit-key-used-note" style="display: none; font-size: 0.76rem; color: #ffd966; background: rgba(255,217,102,0.1); border: 1px solid rgba(255,217,102,0.3); border-radius: 8px; padding: 8px 10px;">
+          ※このコードは使用済みです。種別を変更すると、適用済み店舗のイベント上限も自動で新しい種別へ即時補正されます。
+        </div>
+        <div class="form-group">
+          <label for="edit-key-type">ライセンス種別</label>
+          <select id="edit-key-type">
+            <option value="add_1">＋1枠 追加コード（最大5枠まで）</option>
+            <option value="set_2">2枠プラン（上限2枠）</option>
+            <option value="set_3">3枠プラン（上限3枠）</option>
+            <option value="set_4">4枠プラン（上限4枠）</option>
+            <option value="set_5">5枠プラン（上限5枠）</option>
+            <option value="unlimited">無制限パス（上限なし）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="edit-key-memo">管理メモ</label>
+          <input type="text" id="edit-key-memo" placeholder="例: 修正済み">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeEditKeyModal()">キャンセル</button>
+        <button id="btn-save-edit-key" class="btn btn-primary" onclick="saveEditKey()">変更を保存する</button>
       </div>
     </div>
   </div>
@@ -582,15 +618,105 @@
         const statusBadge = k.is_used
           ? '<span class="badge badge-used">使用済み</span>'
           : '<span class="badge badge-unused">未使用</span>';
+        const safeCode = (k.code || '').replace(/'/g, '');
+        const delBtn = !k.is_used
+          ? `<button class="btn-outline" style="padding:4px 8px;font-size:0.74rem;border-color:rgba(255,0,122,0.4);color:var(--color-pink);" onclick="deleteKey('${safeCode}')">削除</button>`
+          : '';
         return `<tr>
-          <td style="font-family:monospace; color:var(--color-cyan); cursor:pointer;" title="クリックでコピー" onclick="navigator.clipboard.writeText('${k.code}');showToast('コピーしました: ${k.code}');">${k.code}</td>
+          <td style="font-family:monospace; color:var(--color-cyan); cursor:pointer;" title="クリックでコピー" onclick="navigator.clipboard.writeText('${safeCode}');showToast('コピーしました: ${safeCode}');">${safeCode}</td>
           <td>${TYPE_LABEL[k.license_type] || k.license_type}</td>
           <td>${statusBadge}</td>
           <td style="color:var(--text-secondary);">${(k.memo || '').replace(/</g, '&lt;')}</td>
           <td style="color:var(--text-muted);">${created}</td>
           <td style="color:var(--text-muted);">${usedAt}</td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-outline" style="padding:4px 8px;font-size:0.74rem;" onclick="openEditKeyModal('${safeCode}')">修正</button>
+              ${delBtn}
+            </div>
+          </td>
         </tr>`;
       }).join('');
+    }
+
+    let editingKeyCode = null;
+
+    function openEditKeyModal(code) {
+      const target = allKeys.find(k => k.code === code);
+      if (!target) return;
+      editingKeyCode = target.code;
+      document.getElementById('edit-key-code-display').textContent = target.code;
+      document.getElementById('edit-key-type').value = target.license_type || 'unlimited';
+      document.getElementById('edit-key-memo').value = target.memo || '';
+      document.getElementById('edit-key-used-note').style.display = target.is_used ? 'block' : 'none';
+      document.getElementById('edit-key-modal').style.display = 'flex';
+    }
+
+    function closeEditKeyModal() {
+      editingKeyCode = null;
+      document.getElementById('edit-key-modal').style.display = 'none';
+    }
+
+    async function saveEditKey() {
+      if (!editingKeyCode) return;
+      const type = document.getElementById('edit-key-type').value;
+      const memo = document.getElementById('edit-key-memo').value.trim();
+      const btn = document.getElementById('btn-save-edit-key');
+      btn.disabled = true;
+      btn.textContent = '保存中...';
+      showErr('');
+      try {
+        const res = await fetch('/api/admin-licenses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Secret': adminSecret
+          },
+          body: JSON.stringify({
+            action: 'update_key',
+            code: editingKeyCode,
+            license_type: type,
+            memo
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showErr(data.error || '更新に失敗しました。');
+          return;
+        }
+        closeEditKeyModal();
+        showToast(data.message || 'コードを更新しました！');
+        await fetchKeys();
+      } catch (e) {
+        showErr('通信エラー: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '変更を保存する';
+      }
+    }
+
+    async function deleteKey(code) {
+      if (!confirm(`未使用コード「${code}」を削除しますか？\n削除すると購入者がこのコードを使えなくなります。`)) return;
+      showErr('');
+      try {
+        const res = await fetch('/api/admin-licenses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Secret': adminSecret
+          },
+          body: JSON.stringify({ action: 'delete_key', code })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showErr(data.error || '削除に失敗しました。');
+          return;
+        }
+        showToast(data.message || 'コードを削除しました。');
+        await fetchKeys();
+      } catch (e) {
+        showErr('通信エラー: ' + e.message);
+      }
     }
   </script>
 </body>
